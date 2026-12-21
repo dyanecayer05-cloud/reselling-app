@@ -120,11 +120,11 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <section class="card">
 <h2 style="margin-top:0">Settings</h2>
 <h3>Free AI photo ID (optional)</h3>
-<p class="small mut">The app is fully smart without this. If you paste your own free Groq or Gemini key, “Identify photo” can fill in brand/category/size from a photo. Your key is stored <b>only on this device</b> (localStorage) and sent only to that provider.</p>
+<p class="small mut">The app is fully smart without this. If you paste your own free Groq or Gemini key, “Identify photo” can fill in brand/category/size from a photo. Groq and Gemini keys are stored <b>separately</b> — saving or clearing one never touches the other. Keys stay <b>only on this device</b> and are sent only to that provider.</p>
 <div class="grid">
 <div><label>Provider</label><select id="aiProvider"><option value="groq">Groq (free)</option><option value="gemini">Gemini (free)</option></select></div>
-<div><label>API key</label><input id="aiKey" type="password" placeholder="Paste key — stored locally only"></div>
-<div><label>Model (editable)</label><input id="aiModel"></div>
+<div><label id="aiKeyLabel">Groq API key</label><input id="aiKey" type="password" placeholder="Paste key — stored locally only"></div>
+<div><label id="aiModelLabel">Groq model (editable)</label><input id="aiModel"></div>
 </div>
 <button class="btn small" id="saveAi" style="margin-top:10px">Save AI settings</button>
 <h3>Sync between phone &amp; computer</h3>
@@ -669,13 +669,32 @@ $("#csvBtn").onclick=()=>{const rows=[["Title","Brand","Size","Category","Condit
 /* AI settings + identify */
 const AI_MODELS={groq:"qwen/qwen3.8-27b",gemini:"gemini-2.0-flash"};
 const DEAD_MODELS=/llama-4-scout|qwen3\.6/i;
-function aiCfg(){const provider=localStorage.getItem("aiProvider")||"groq";let model=localStorage.getItem("aiModel")||"";
- if(provider==="groq"&&DEAD_MODELS.test(model)){model=AI_MODELS.groq;localStorage.setItem("aiModel",model)}
- return{provider,key:localStorage.getItem("aiKey")||"",model}}
-function showAi(){const c=aiCfg();$("#aiProvider").value=c.provider;$("#aiKey").value=c.key;$("#aiModel").value=c.model||AI_MODELS[c.provider]}
-$("#aiProvider").onchange=()=>{$("#aiModel").value=AI_MODELS[$("#aiProvider").value]};
-$("#saveAi").onclick=()=>{localStorage.setItem("aiProvider",$("#aiProvider").value);localStorage.setItem("aiKey",$("#aiKey").value.trim());
- localStorage.setItem("aiModel",$("#aiModel").value.trim());toast("AI settings saved on this device")};
+/* Keys/models stored PER PROVIDER (groqKey/geminiKey, groqModel/geminiModel) — one never overwrites the other */
+function migrateAi(){const legacyKey=localStorage.getItem("aiKey"),legacyModel=localStorage.getItem("aiModel");
+ if(legacyKey===null&&legacyModel===null)return;
+ const prov=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
+ if(legacyKey&&!localStorage.getItem(prov+"Key"))localStorage.setItem(prov+"Key",legacyKey);
+ if(legacyModel&&!localStorage.getItem(prov+"Model"))localStorage.setItem(prov+"Model",legacyModel);
+ localStorage.removeItem("aiKey");localStorage.removeItem("aiModel")}
+function aiCfg(){migrateAi();const provider=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
+ let model=localStorage.getItem(provider+"Model")||"";
+ if(provider==="groq"&&DEAD_MODELS.test(model)){model=AI_MODELS.groq;localStorage.setItem("groqModel",model)}
+ return{provider,key:localStorage.getItem(provider+"Key")||"",model}}
+function showAi(){const c=aiCfg(),name=c.provider==="gemini"?"Gemini":"Groq";
+ $("#aiProvider").value=c.provider;$("#aiKey").value=c.key;$("#aiModel").value=c.model||AI_MODELS[c.provider];
+ $("#aiKeyLabel").textContent=name+" API key";$("#aiModelLabel").textContent=name+" model (editable)";
+ $("#aiKey").placeholder="Paste "+name+" key — stored locally only"}
+let _aiShown=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
+$("#aiProvider").onchange=()=>{/* stash what's on screen under ITS provider first, then show the other provider's own saved key/model */
+ localStorage.setItem(_aiShown+"Key",$("#aiKey").value.trim());
+ localStorage.setItem(_aiShown+"Model",$("#aiModel").value.trim());
+ _aiShown=$("#aiProvider").value;localStorage.setItem("aiProvider",_aiShown);showAi();
+ toast((_aiShown==="gemini"?"Gemini":"Groq")+" settings shown — the other key is untouched")};
+$("#saveAi").onclick=()=>{const prov=$("#aiProvider").value;_aiShown=prov;
+ localStorage.setItem("aiProvider",prov);
+ localStorage.setItem(prov+"Key",$("#aiKey").value.trim());
+ localStorage.setItem(prov+"Model",$("#aiModel").value.trim());
+ toast((prov==="gemini"?"Gemini":"Groq")+" key saved on this device — other provider untouched")};
 /* Firebase sync wired below */
 $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  if(!staged.length)return toast("Add a photo first");
