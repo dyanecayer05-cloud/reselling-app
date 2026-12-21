@@ -131,6 +131,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <div><label id="aiModelLabel">Groq model (editable)</label><input id="aiModel"></div>
 </div>
 <button class="btn small" id="saveAi" style="margin-top:10px">Save AI settings</button>
+<div class="row" style="margin-top:10px"><button class="btn small" id="testGroq">Test Groq key</button><button class="btn small" id="testGemini">Test Gemini key</button></div>
+<p class="small" id="aiTestMsg"></p><p class="small mut" id="aiSavedModel"></p>
 <h3>Sync between phone &amp; computer</h3>
 <p class="small mut">Your Firebase project (<b>resale-app-dc</b>) is already built in — no pasting needed. Make a sync code on one device, enter the <b>same code</b> on the other, and your items (with photos) stay in sync. Your AI key is <b>never</b> synced. Keep your code private — anyone with it could see your items.</p>
 <div class="notice small" id="syncStatus">Sync is off on this device.</div>
@@ -159,7 +161,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </details>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Sort It, Sell It v1.8 · Dec 21, 2026 (ask-both button fix!)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v1.9 · Dec 21, 2026 (Groq fix + key test)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
@@ -727,32 +729,62 @@ function migrateAi(){const legacyKey=localStorage.getItem("aiKey"),legacyModel=l
  if(legacyKey&&!localStorage.getItem(prov+"Key"))localStorage.setItem(prov+"Key",legacyKey);
  if(legacyModel&&!localStorage.getItem(prov+"Model"))localStorage.setItem(prov+"Model",legacyModel);
  localStorage.removeItem("aiKey");localStorage.removeItem("aiModel")}
+function normalizeModel(p,m){m=String(m||"").trim().replace(/\s+/g," ");
+ if(!m||DEAD_MODELS[p].test(m))return AI_MODELS[p];
+ if(p==="groq"&&/^(qwen|qwen3\.8|qwen3\.8-27b|qwen\/qwen3\.8)$/i.test(m))return AI_MODELS.groq;
+ if(p==="gemini"&&/^(gemini|flash|gemini-flash)$/i.test(m))return AI_MODELS.gemini;
+ return m}
 function aiCfg(){migrateAi();const provider=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
- let model=localStorage.getItem(provider+"Model")||"";
- if(DEAD_MODELS[provider].test(model)){model=AI_MODELS[provider];localStorage.setItem(provider+"Model",model)}
+ const raw=localStorage.getItem(provider+"Model")||"",model=normalizeModel(provider,raw);
+ if(model!==raw)localStorage.setItem(provider+"Model",model);
  return{provider,key:localStorage.getItem(provider+"Key")||"",model}}
 function showAi(){const c=aiCfg(),name=c.provider==="gemini"?"Gemini":"Groq";
  $("#aiProvider").value=c.provider;$("#aiKey").value=c.key;$("#aiModel").value=c.model||AI_MODELS[c.provider];
  $("#aiKeyLabel").textContent=name+" API key";$("#aiModelLabel").textContent=name+" model (editable)";
- $("#aiKey").placeholder="Paste "+name+" key — stored locally only"}
+ $("#aiKey").placeholder="Paste "+name+" key — stored locally only";
+ const sm=$("#aiSavedModel");if(sm)sm.textContent="Saved on this device — Groq model: "+providerCfg("groq").model+" · Gemini model: "+providerCfg("gemini").model}
 let _aiShown=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
 $("#aiProvider").onchange=()=>{/* stash what's on screen under ITS provider first, then show the other provider's own saved key/model */
  const _k=$("#aiKey").value.trim(),_m=$("#aiModel").value.trim();
  if(_k||!localStorage.getItem(_aiShown+"Key"))localStorage.setItem(_aiShown+"Key",_k);
- if(_m||!localStorage.getItem(_aiShown+"Model"))localStorage.setItem(_aiShown+"Model",_m);
+ if(_m||!localStorage.getItem(_aiShown+"Model"))localStorage.setItem(_aiShown+"Model",normalizeModel(_aiShown,_m));
  _aiShown=$("#aiProvider").value;localStorage.setItem("aiProvider",_aiShown);showAi();
  toast((_aiShown==="gemini"?"Gemini":"Groq")+" settings shown — the other key is untouched")};
 /* ---------- Ask BOTH AIs + compare + choose ---------- */
-function providerCfg(p){migrateAi();let model=localStorage.getItem(p+"Model")||"";
- if(DEAD_MODELS[p].test(model)){model=AI_MODELS[p];localStorage.setItem(p+"Model",model)}
- return{provider:p,key:localStorage.getItem(p+"Key")||"",model:model||AI_MODELS[p]}}
+function providerCfg(p){migrateAi();const raw=localStorage.getItem(p+"Model")||"",model=normalizeModel(p,raw);
+ if(model!==raw)localStorage.setItem(p+"Model",model);
+ return{provider:p,key:localStorage.getItem(p+"Key")||"",model}}
 const AI_PROMPT='You are helping resell this item for the most profit. Look at the photo(s). Reply ONLY JSON, no markdown: {"brand":"","name":"","size":"","color":"","material":"real material, never Other","category":"one of '+Object.keys(CATS).join("|")+'","condition":"one of '+Object.keys(CONDS).join("|")+'","flaws":"visible flaws, or empty","retail":0,"verdict":"sell|bundle|fix_first|donate|toss","platform":"Vinted|eBay|Poshmark|Mercari|Facebook Marketplace|Depop","list":0,"accept":0,"floor":0,"fixPlan":["short fix/clean step"],"title":"short listing title","why":"one sentence why this verdict/platform/price"}';
-function plainAiError(p,e){const m=String(e&&e.message||e);
- if(/401|403|api key|unauthor|permission|invalid.*key/i.test(m))return "That key was rejected — check the "+p+" key in Settings (paste it again, no spaces). The other AI is unaffected.";
- if(/404|not found|no longer available|retired|does not exist|model/i.test(m))return "That model name isn't available anymore — set the "+p+" model in Settings to "+AI_MODELS[p==="Groq"?"groq":"gemini"]+", Save, and retry this side.";
- if(/429|rate|quota|too many/i.test(m))return p+" free limit hit for now — wait a bit and retry this side. The other AI still works.";
- if(/failed to fetch|network|offline/i.test(m))return "No connection to "+p+" — check internet and retry this side.";
- return p+" said: "+m}
+function sanitizeAiMsg(m){return String(m||"").replace(/gsk_[A-Za-z0-9_-]+/g,"[key hidden]").replace(/AIza[A-Za-z0-9_-]+/g,"[key hidden]").replace(/Bearer\s+\S+/gi,"Bearer [key hidden]").slice(0,300)}
+function aiHttpError(name,r,j){const msg=(j&&j.error&&(j.error.message||j.error.status))||("HTTP "+r.status);
+ const e=new Error(sanitizeAiMsg(msg));e.status=r.status;e.code=(j&&j.error&&(j.error.code||j.error.status))||"";return e}
+function plainAiError(p,e){const m=sanitizeAiMsg(e&&e.message||e),st=e&&e.status,code=String(e&&e.code||"");
+ const actual=p+" error"+(st?" (HTTP "+st+")":"")+': \u201c'+m+'\u201d';
+ if(/model_not_found|model_decommissioned/i.test(code)||/model[^.]{0,60}(not found|does not exist|decommissioned|no longer available|not available)/i.test(m))
+  return actual+" — that model name really isn't available. Set the "+p+" model in Settings to "+AI_MODELS[p==="Groq"?"groq":"gemini"]+", Save, and retry this side.";
+ if(st===401||st===403||/api key|unauthor|permission|invalid.*key/i.test(m))return actual+" — that key was rejected. Check the "+p+" key in Settings (paste it again, no spaces), or tap Test "+p+" key. The other AI is unaffected.";
+ if(st===429||/rate|quota|too many/i.test(m))return actual+" — "+p+" free limit hit for now. Wait a bit and retry this side; the other AI still works.";
+ if(/failed to fetch|network|offline/i.test(m))return "No connection to "+p+" — check internet and retry this side. ("+m+")";
+ return actual+" — retry this side; if it keeps happening, tap Test "+p+" key in Settings and tell Muse exactly what this card says."}
+function shrinkDataUrl(u,maxDim,q){return new Promise(res=>{if(!u||u.length<600000||typeof Image==="undefined"||typeof document==="undefined")return res(u);
+ const img=new Image();const done=v=>res(v||u);setTimeout(()=>done(u),4000);
+ img.onload=()=>{try{const sc=Math.min(1,maxDim/Math.max(img.width,img.height));
+  if(sc>=1&&u.length<900000)return done(u);
+  const c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);done(c.toDataURL("image/jpeg",q))}catch(_){done(u)}};
+ img.onerror=()=>done(u);img.src=u})}
+async function groqChat(c,photos,prompt,signal){ /* Groq vision: max 3 images, minimal params only */
+ const imgs=await Promise.all(photos.slice(0,3).map(u=>shrinkDataUrl(u,1024,.72)));
+ const send=list=>fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+  headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},signal,
+  body:JSON.stringify({model:c.model,messages:[{role:"user",content:[{type:"text",text:prompt},
+   ...list.map(u=>({type:"image_url",image_url:{url:u}}))]}]})});
+ let r=await send(imgs);
+ if(!r.ok&&(r.status===400||r.status===413||r.status===422)&&imgs.length>1){
+  const one=[await shrinkDataUrl(imgs[0],800,.65)];r=await send(one)} /* one stripped retry: 1 smaller image */
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw aiHttpError("Groq",r,j);
+ return j.choices[0].message.content}
 async function askProvider(p,photos){const c=providerCfg(p),name=p==="groq"?"Groq":"Gemini";
  if(!c.key)throw new Error("NOKEY");
  photos=validPhotos(photos);if(!photos.length)throw new Error("No usable photo found on this item — add a photo and retry this side.");
@@ -760,16 +792,11 @@ async function askProvider(p,photos){const c=providerCfg(p),name=p==="groq"?"Gro
  const timer=ctl?setTimeout(()=>ctl.abort(),60000):null;
  let text="";
  try{
-  if(p==="groq"){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
-    headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,
-    body:JSON.stringify({model:c.model,messages:[{role:"user",content:[{type:"text",text:AI_PROMPT},
-     ...photos.slice(0,4).map(u=>({type:"image_url",image_url:{url:u}}))]}]})});
-   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
-   text=j.choices[0].message.content}
+  if(p==="groq"){text=await groqChat(c,photos,AI_PROMPT,ctl?ctl.signal:undefined)}
   else{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(c.model)+":generateContent?key="+encodeURIComponent(c.key),
     {method:"POST",headers:{"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT},
      ...photos.slice(0,4).map(u=>({inline_data:{mime_type:(u.match(/^data:([^;]+);/)||[])[1]||"image/jpeg",data:u.split(",")[1]||""}}))]}]})});
-   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+   const j=await r.json().catch(()=>({}));if(!r.ok)throw aiHttpError("Gemini",r,j);
    text=j.candidates[0].content.parts.map(x=>x.text||"").join("")}
  }catch(e){if(timer)clearTimeout(timer);
   if(e.message==="NOKEY")throw e;
@@ -903,10 +930,32 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-cmp]");if(
    base.desc=a.desc;base.options=a.options;base.shots=a.shots;base.tips=a.tips;base.best=a.best}
   applyPlan(key,base)}});
 $("#saveAi").onclick=()=>{const prov=$("#aiProvider").value;_aiShown=prov;
+ const model=normalizeModel(prov,$("#aiModel").value);
  localStorage.setItem("aiProvider",prov);
  localStorage.setItem(prov+"Key",$("#aiKey").value.trim());
- localStorage.setItem(prov+"Model",$("#aiModel").value.trim());
- toast((prov==="gemini"?"Gemini":"Groq")+" key saved on this device — other provider untouched")};
+ localStorage.setItem(prov+"Model",model);$("#aiModel").value=model;showAi();
+ toast((prov==="gemini"?"Gemini":"Groq")+" saved — model "+model+" — other provider untouched")};
+async function testProvider(p){const name=p==="groq"?"Groq":"Gemini",msg=$("#aiTestMsg"),btn=$(p==="groq"?"#testGroq":"#testGemini");
+ let c=providerCfg(p);
+ if($("#aiProvider").value===p)c={provider:p,key:$("#aiKey").value.trim()||c.key,model:normalizeModel(p,$("#aiModel").value)};
+ if(!c.key){msg.textContent="No "+name+" key saved on this device yet — paste it above, Save, then test.";return}
+ btn.disabled=true;msg.textContent="Testing "+name+" key (model "+c.model+")… ⏳";
+ const ctl=("AbortController" in window)?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),30000):null;
+ try{let r,j;
+  if(p==="groq"){r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+    headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,
+    body:JSON.stringify({model:c.model,messages:[{role:"user",content:"Reply with just: ok"}]})});
+   j=await r.json().catch(()=>({}));if(!r.ok)throw aiHttpError(name,r,j)}
+  else{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(c.model)+":generateContent?key="+encodeURIComponent(c.key),
+    {method:"POST",headers:{"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,
+     body:JSON.stringify({contents:[{parts:[{text:"Reply with just: ok"}]}]})});
+   j=await r.json().catch(()=>({}));if(!r.ok)throw aiHttpError(name,r,j)}
+  msg.textContent="✅ "+name+" key works — model "+c.model+" answered. If Ask both still fails, it's the photos, not your key.";
+ }catch(e){msg.textContent="❌ "+(e.name==="AbortError"?name+" test timed out — check connection and try again.":plainAiError(name,e))}
+ finally{if(timer)clearTimeout(timer);btn.disabled=false}}
+$("#testGroq").onclick=()=>testProvider("groq");
+$("#testGemini").onclick=()=>testProvider("gemini");
 /* Firebase sync wired below */
 $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  if(!staged.length)return toast("Add a photo first");
@@ -914,24 +963,21 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  msg.innerHTML='<div class="notice small">Asking your AI to identify the first staged photo…</div>';
  const prompt='Identify this resale item. Reply ONLY JSON: {"brand":"","name":"","size":"","color":"","material":"","category":"one of '+Object.keys(CATS).join("|")+'","condition":"one of '+Object.keys(CONDS).join("|")+'","flaws":"","retail":0}';
  try{let text="";
-  if(c.provider==="groq"){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
-   headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},
-   body:JSON.stringify({model:c.model||AI_MODELS.groq,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:staged[0]}}]}]})});
-   const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.choices[0].message.content}
+  if(c.provider==="groq"){text=await groqChat({key:c.key,model:c.model},[staged[0]],prompt,undefined)}
   else{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model||AI_MODELS.gemini}:generateContent?key=${c.key}`,
    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt},
    {inline_data:{mime_type:"image/jpeg",data:staged[0].split(",")[1]}}]}]})});
-   const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.candidates[0].content.parts[0].text}
+   const j=await r.json().catch(()=>({}));if(!r.ok)throw aiHttpError("Gemini",r,j);text=j.candidates[0].content.parts[0].text}
   const d=JSON.parse(text.match(/\{[\s\S]*\}/)[0]);
   $("#fBrand").value=d.brand||"";$("#fName").value=d.name||"";$("#fSize").value=d.size||"";$("#fColor").value=d.color||"";
   $("#fMaterial").value=d.material||"";$("#fFlaws").value=d.flaws||"";$("#fRetail").value=d.retail||"";
   if(CATS[d.category]){selCat=d.category;chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v)}
   if(CONDS[d.condition]){selCond=d.condition;chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v)}
   msg.innerHTML='<div class="notice small">AI filled the details — check them, fix anything wrong, then ✨ Make my listing.</div>';
- }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
+ }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(plainAiError(c.provider==="groq"?"Groq":"Gemini",e))}<br>Model tried: <b>${esc(c.model)}</b>. Your key is untouched — tap <b>Test ${c.provider==="groq"?"Groq":"Gemini"} key</b> in Settings to check it. The quick chips work without AI either way.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v1.8";
+const APP_VERSION="v1.9";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
