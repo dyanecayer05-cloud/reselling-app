@@ -107,8 +107,18 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <div id="addMsg"></div><div id="compareArea"></div>
 </section>
 
+<section class="card" id="boxCard">
+<h2 style="margin-top:0">📦 Box to Bucks — batch sort</h2>
+<p class="small mut">Dump a whole box of photos above (one photo per item works best), then tap a verdict for each — one at a time, no forms. Items land in your pile below ready to price/list.</p>
+<div class="row"><button class="btn warn" id="boxStart">📦 Start Box to Bucks with staged photos</button></div>
+<div id="boxQueue"></div>
+</section>
 <section>
 <div class="stats" id="stats"></div>
+<div id="attention"></div>
+<div class="row" style="align-items:center"><label style="margin:0">Profit goal $</label>
+<input id="profitGoal" type="number" min="0" style="max-width:130px" placeholder="e.g. 500">
+<span class="small mut" id="goalMsg"></span></div>
 <div class="tabs" id="tabs"></div>
 <div class="row">
 <input id="search" placeholder="Search brand, item, platform…" style="flex:1;min-width:180px">
@@ -161,11 +171,11 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </details>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Sort It, Sell It v1.9 · Dec 21, 2026 (Groq fix + key test)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v2.0 · Dec 21, 2026 (price guardrails + selling tools)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
-<p class="small mut">Prices are smart estimates from brand, condition, and sold-price logic — you always make the final call. Fee math is approximate. Nothing is lost when you close the app: items + photos save on this device.</p>
+<p class="small mut">AI prices are estimates, not sold comps — neither AI checks sold listings. Your saved prices are never lowered by a new plan without you choosing it. Fee math is approximate. Nothing is lost when you close the app: items + photos save on this device.</p>
 </div>
 
 <div id="camModal">
@@ -440,6 +450,60 @@ function analyze(d){
  if(tier==="searched")tips.unshift(kind==="shoes"?"Brand shoes: clear sole + size-label photos matter more than a price drop.":"Brand item: measurements in the listing matter more than a price drop.");
  return{verdict,reason,tier,list,accept,floor,options,best:options[0].platform,steps,shots,material,title,desc,tips};
 }
+
+/* ---------- Price guardrails: AI estimates swing; her prices don't move silently ---------- */
+function priceBounds(fields,rulesList){
+ const tier=brandTier(fields.brand),cond=CONDS[fields.condition]||.6,retail=+fields.retail||0;
+ let low=Math.max(2,Math.floor(rulesList*.4));
+ let high=Math.max(rulesList+5,Math.ceil(rulesList*2.1));
+ if(retail)high=Math.max(high,Math.ceil(retail*(cond>=.85?.95:.75)));
+ if(tier==="basic"&&!retail)high=Math.min(high,Math.max(15,Math.ceil(rulesList*2.5)));
+ if(cond<=.2)high=Math.min(high,Math.max(10,Math.ceil(rulesList*1.8)));
+ return{low,high:Math.max(high,low+1),tier}}
+function guardAiPrices(fields,d,a){
+ const b=priceBounds(fields,a.list),notes=[];
+ const sane=(v,fb)=>{v=+v;return v>0&&v<10000?Math.round(v):fb};
+ let list=sane(d.list,a.list);const rawList=list;
+ if(list>b.high){list=b.high;notes.push("AI said "+money(rawList)+" — clamped to "+money(list)+", the top of the sane range for this brand/condition"+(fields.retail?"/retail":"")+".")}
+ if(list<b.low){list=b.low;notes.push("AI said "+money(rawList)+" — raised to "+money(list)+", the bottom of the sane range for this brand/condition.")}
+ let accept=sane(d.accept,Math.round(list*.8)),floor=sane(d.floor,Math.round(list*.64));
+ if(accept>list||accept<list*.45){accept=Math.round(list*.8);notes.push("Accept price reset to the usual ~80% of list.")}
+ if(floor>accept||floor<list*.3){floor=Math.min(accept,Math.round(list*.64));notes.push("Floor reset to the usual ~64% of list.")}
+ return{list,accept,floor,rawList,bounds:b,notes}}
+function recordPrice(it,source,list,accept,floor){
+ if(!it||!(list>0))return;
+ if(!Array.isArray(it.priceHistory))it.priceHistory=[];
+ const last=it.priceHistory[it.priceHistory.length-1];
+ if(last&&last.source===source&&last.list===list&&last.accept===accept&&last.floor===floor)return;
+ it.priceHistory.push({at:Date.now(),source,list,accept,floor});
+ if(it.priceHistory.length>24)it.priceHistory=it.priceHistory.slice(-24)}
+function priceValues(it,extra){
+ const vals=[];
+ (it&&it.priceHistory||[]).forEach(h=>{if(h.list>0)vals.push(h.list)});
+ if(it&&it.list>0)vals.push(it.list);
+ (extra||[]).forEach(pl=>{if(pl&&pl.list>0)vals.push(pl.list)});
+ return vals}
+function priceRange(it,extra){const v=priceValues(it,extra);if(!v.length)return null;
+ return{low:Math.min(...v),high:Math.max(...v),count:v.length}}
+function fmtDate(t){try{return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}catch(_){return""}}
+function priceHistoryHtml(it){
+ const h=Array.isArray(it.priceHistory)?it.priceHistory:[],r=priceRange(it);
+ if(!r||(h.length<2&&r.low===r.high))return"";
+ const seen=h.slice(-6).map(x=>money(x.list)+" ("+esc(x.source)+(x.at?", "+fmtDate(x.at):"")+")").join(" → ");
+ const swing=r.high-r.low>=5&&r.high>=r.low*1.25;
+ return `<div class="small ${swing?"":"mut"}" style="margin-top:4px">${swing?"⚠ <b>Price swing:</b> ":""}Likely range <b>${money(r.low)}–${money(r.high)}</b> from plans seen · AI prices are estimates, not sold comps.${seen?`<br><span class="mut">Prices seen: ${seen}</span>`:""}</div>`}
+function bigPriceDrop(cur,plan){
+ return[["list","List"],["accept","Accept"],["floor","Floor"]].filter(([k])=>{
+  const drop=(cur[k]||0)-(plan[k]||0);
+  return drop>5||(drop>=3&&cur[k]>0&&drop/cur[k]>.2)}).map(([,label])=>label)}
+function withPrices(plan,list,accept,floor){
+ const pl=JSON.parse(JSON.stringify(plan));pl.list=list;pl.accept=accept;pl.floor=floor;
+ pl.options=(pl.options||[]).map(o=>{const fee=FEES[o.platform]||0;
+  let keep=list*(1-fee);if(o.platform==="Poshmark"&&list<15)keep=list-2.95;
+  return{...o,list,keep:Math.round(keep*100)/100}});
+ return pl}
+function suggestedPrices(g,m){const list=Math.max(g.list,m.list);
+ return{list,accept:Math.round(list*.8),floor:Math.round(list*.64)}}
 /* ---------- State ---------- */
 let items=[],staged=[],groupMode="one",selCat="Women's tops",selCond="Very good / like new",tab="all",selMode="auto";
 const uid=()=>Date.now()+"-"+Math.random().toString(36).slice(2,8);
@@ -523,6 +587,9 @@ async function createItems(trackOnly){
     aiSource:pp.aiSource,planLocked:true});
    if(it.status==="ready"&&pp.verdict==="fix_first")it.status="fixing";
    if(pp.verdict==="bundle")it.status="bundle";if(pp.verdict==="donate"||pp.verdict==="toss")it.status="gone"}
+  it.priceHistory=[];
+  if(window.__seenPrices&&window.__seenPrices.length){window.__seenPrices.forEach(h=>recordPrice(it,h.source,h.list,h.accept,h.floor));window.__seenPrices=null}
+  recordPrice(it,it.aiSource?it.aiSource+" plan":"Rules plan",it.list,it.accept,it.floor);
   items.unshift(it);await save(it)}
  staged=[];renderStaged();render(false);toast(groups.length+" item(s) added — verdict below ↓");
  document.querySelector("#items").scrollIntoView({behavior:"smooth"})}
@@ -531,14 +598,75 @@ $("#trackBtn").onclick=()=>createItems(true);
 /* ---------- Render ---------- */
 const VERDICT={sell:"SELL IT",bundle:"BUNDLE IT",fix_first:"FIX FIRST",donate:"DONATE",toss:"TOSS"};
 const TABS=[["all","Everything"],["ready","Ready to list"],["fixing","Fixing"],["bundle","Bundle pile"],["listed","Listed & offers"],["gone","Sold / gone"]];
-function stale(it){if(it.status!=="listed"||!it.listedAt)return"";const d=Math.floor((Date.now()-it.listedAt)/864e5);
- if(d>=14)return`⏰ ${d}d listed — delete + repost fresh in the evening, or drop $${Math.max(2,Math.round(it.list*.15))}.`;
- if(d>=5&&!it.favorites)return`⏰ ${d}d, no favorites — drop $2 to notify viewers, check title keywords.`;
- if(it.favorites>=5)return`♥ ${it.favorites} favorites — send likers an offer $${Math.max(1,Math.round(it.list*.1))} under list.`;
- return""}
+function stale(it){return staleAction(it)}
 function offerAdvice(it,o){if(o.amount>=it.accept)return"✅ Take it — at/above your accept price.";
  if(o.amount>=it.floor)return`Counter at ${money(it.accept)}; take ${money(it.floor)}+ if they come back.`;
  return`Under your ${money(it.floor)} floor — counter once at ${money(it.floor)}, then decline politely.`}
+
+/* ---------- Selling tools: comps, post checklist, offers, stale, profit, photo coach ---------- */
+function compQuery(it){return [it.brand,it.name,it.size].filter(Boolean).join(" ").trim()||it.title||it.category}
+function compLinks(it){const q=encodeURIComponent(compQuery(it));
+ return[["eBay SOLD listings","https://www.ebay.com/sch/i.html?_nkw="+q+"&LH_Sold=1&LH_Complete=1"],
+ ["Vinted search","https://www.vinted.com/catalog?search_text="+q],
+ ["Poshmark search","https://poshmark.com/search?query="+q+"&type=listings"],
+ ["Mercari search","https://www.mercari.com/search/?keyword="+q]]}
+function fieldsText(it){return [it.platform,it.category,"Brand: "+(it.brand||"—"),"Size: "+(it.size||"—"),
+ "Condition: "+it.condition,"Material: "+(it.material||"—"),"Color: "+(it.color||"—"),
+ "Price: $"+it.list+" (offers welcome)"].join(" · ")}
+function postSteps(it){return[
+ "Photos in order — cover photo first ("+(it.photos||[]).length+" photo(s) ready)",
+ "Copy + paste the title","Copy + paste the description",
+ "Fill fields: "+fieldsText(it),
+ "Check price "+money(it.list)+" + offers/bundle discount ON",
+ "Publish on "+(it.platform||"your platform"),"Mark listed here (starts the stale-nudge clock)"]}
+function feeFor(platform,amt){if(platform==="Poshmark"&&amt<15)return 2.95;return amt*(FEES[platform]||0)}
+function offerVerdict(it,amt,platform){amt=+amt||0;platform=platform||it.platform;
+ const net=Math.round((amt-feeFor(platform,amt))*100)/100;
+ if(!amt)return{action:"",net:0,reply:""};
+ if(amt>=it.accept)return{action:"✅ TAKE IT — at/above your accept price. You keep ≈"+money(net)+" after "+platform+" fees.",net,
+  reply:"Hi! Yes, I can do $"+amt+". Thanks so much — I'll ship it out quickly once checkout is done 😊"};
+ if(amt>=it.floor)return{action:"↩ COUNTER at "+money(it.accept)+" — if they come back at "+money(it.floor)+"+, take it. At $"+amt+" you'd keep ≈"+money(net)+".",net,
+  reply:"Hi! Thanks for the offer. I could do $"+it.accept+" — that's my best price on this one. Happy to ship fast if that works!"};
+ return{action:"✋ Too low — under your "+money(it.floor)+" floor. Counter once at "+money(it.floor)+", then decline politely. At $"+amt+" you'd only keep ≈"+money(net)+".",net,
+  reply:"Hi, thanks for looking! $"+amt+" is a bit low for me on this one — I could do $"+it.floor+" if that works for you."}}
+function staleAction(it){if(it.status!=="listed"||!it.listedAt)return"";
+ const d=Math.floor((Date.now()-it.listedAt)/864e5),v=it.views||0,f=it.favorites||0,
+  pend=(it.offers||[]).filter(o=>o.status==="pending").length;
+ if(pend)return"💬 "+pend+" pending offer(s) — answer today with the Offer helper below; fast replies win sales.";
+ if(f>=3&&d>=3)return"♥ "+f+" favorites, "+d+"d listed — send likers an offer at "+money(Math.max(it.floor,Math.round(it.list*.9)))+" (about 10% under list).";
+ if(d>=14)return"⏰ "+d+"d listed — drop to "+money(Math.max(it.floor,Math.round(it.list*.85)))+" or delete + repost fresh this evening (7–10pm).";
+ if(d>=7&&v>=20&&!f)return"👀 "+v+" views, no favorites in "+d+"d — price is the blocker: drop $"+Math.max(2,Math.round(it.list*.12))+" (notifies viewers) or add measurements.";
+ if(d>=5&&v<5)return"🌑 Only "+v+" views in "+d+"d — title/cover problem: check keywords in title, swap cover photo, repost in the evening.";
+ if(d>=5&&!f)return"⏰ "+d+"d, no favorites — drop $2 to notify viewers, check title keywords.";
+ if(f>=5)return"♥ "+f+" favorites — send likers an offer $"+Math.max(1,Math.round(it.list*.1))+" under list.";
+ return""}
+function netProfit(it){if(!it.soldPrice)return 0;
+ return Math.round((it.soldPrice-feeFor(it.platform,it.soldPrice)-(+it.shippingCost||0)-(+it.suppliesCost||0)-(+it.costPaid||0))*100)/100}
+function photoCoachHtml(it){const n=(it.photos||[]).length,shots=it.shots||[];
+ const missing=shots.slice(n);
+ return `<p class="small"><b>📸 Photo order coach:</b> ${n?("Photo 1 is your cover — make it the clearest front shot on a plain background. Use ◀ ▶ under photos to reorder."):"No photos yet — add a clear front shot first (that's your cover)."}
+ ${missing.length?`<br><span class="mut">Still missing: ${missing.map(esc).join(" · ")}</span>`:'<br><span class="mut">Shot checklist covered ✓</span>'}</p>`}
+function toolsHtml(it){const checks=it.postChecks||{};
+ return `<details data-sec="tools" ${openSections.has(it.id+":tools")?"open":""}><summary>🧰 Selling tools — comps, post-it checklist, offer helper</summary>
+ <h3>🔎 Check real sold prices</h3>
+ <p class="small mut">AI prices are estimates — these show what buyers actually paid. Search: <b>${esc(compQuery(it))}</b></p>
+ <div class="row">${compLinks(it).map(([l,u])=>`<a class="btn small" target="_blank" rel="noopener" href="${u}" style="text-decoration:none">↗ ${l}</a>`).join("")}</div>
+ ${photoCoachHtml(it)}
+ <h3>✅ Post-it checklist (${esc(it.platform||"")})</h3>
+ ${postSteps(it).map((x,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-post="${i}" ${checks[i]?"checked":""}><div>${esc(x)}</div></div>`).join("")}
+ <div class="row" style="margin:8px 0">
+  <button class="btn small" data-act="copytitle">Copy title</button>
+  <button class="btn small" data-act="copydesc">Copy description</button>
+  <button class="btn small" data-act="copyfields">Copy fields</button>
+  <button class="btn small primary" data-act="marklisted">✓ Mark listed today</button>
+ </div>
+ <h3>💬 Offer helper</h3>
+ <div class="row"><input placeholder="Offer $" type="number" data-helperamt style="max-width:120px">
+ <select data-helperplat style="max-width:190px">${Object.keys(FEES).map(x=>`<option ${it.platform===x?"selected":""}>${x}</option>`).join("")}</select>
+ <button class="btn small" data-act="loghelper">Log this offer</button></div>
+ <p class="small" data-helperout>Enter an offer — instant take / counter / decline from your accept ${money(it.accept)} / floor ${money(it.floor)}.</p>
+ <div class="row"><button class="btn small" data-act="copyreply">Copy reply text</button></div>
+ </details>`}
 function render(keepPlace=true){
  const _y=window.scrollY,_ae=document.activeElement;
  const _itemEl=_ae&&_ae.closest?_ae.closest(".item"):null;
@@ -549,7 +677,13 @@ function render(keepPlace=true){
  <div class="stat"><b>${money(items.filter(i=>!i.soldPrice&&i.status!=="gone").reduce((s,i)=>s+i.accept,0))}</b><span>Your hidden paycheck — sitting in that pile (accept prices)</span></div>
  <div class="stat"><b>${listed.length}</b><span>Listed now</span></div>
  <div class="stat"><b>${money(sold.reduce((s,i)=>s+i.soldPrice,0))}</b><span>Sold so far (${sold.length})</span></div>
- <div class="stat"><b>${items.filter(i=>stale(i)).length}</b><span>Needs attention</span></div>`;
+ <div class="stat"><b>${items.filter(i=>stale(i)).length}</b><span>Needs attention</span></div>
+ <div class="stat"><b>${money(sold.reduce((s,i)=>s+netProfit(i),0))}</b><span>Net profit kept (after fees/shipping/supplies)</span></div>`;
+ const att=items.filter(i=>stale(i)).slice(0,5);
+ $("#attention").innerHTML=att.length?`<div class="notice small"><b>🔔 Do these next:</b><ul style="margin:6px 0 0">${att.map(i=>`<li><b>${esc(i.title||i.name||i.category)}</b> — ${esc(stale(i))}</li>`).join("")}</ul></div>`:"";
+ const goal=+localStorage.getItem("profitGoal")||0,net=sold.reduce((s,i)=>s+netProfit(i),0);
+ const gi=$("#profitGoal");if(gi&&document.activeElement!==gi)gi.value=goal||"";
+ const gm=$("#goalMsg");if(gm)gm.textContent=goal?("Net "+money(net)+" of "+money(goal)+" goal — "+Math.min(100,Math.round(net/goal*100))+"% there"+(net>=goal?" 🎉":"")):"Set a goal to track progress.";
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="chip${tab===k?" on":""}" data-tab="${k}">${l}${k!=="all"?" ("+items.filter(i=>i.status===k).length+")":""}</button>`).join("");
  $$("#tabs .chip").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
  const q=$("#search").value.toLowerCase();
@@ -561,11 +695,15 @@ function render(keepPlace=true){
   <h3 style="margin:6px 0 2px">${esc(it.title||it.name||it.category)}</h3>
   <div class="mut small">${esc([it.brand,it.size&&"Size "+it.size,it.color,it.material,it.condition].filter(Boolean).join(" · "))} · ${esc(it.status)}${it.platform?" · "+esc(it.platform):""}${it.listedAt?" · "+Math.max(0,Math.floor((Date.now()-it.listedAt)/864e5))+"d listed":""}</div>
   <div class="price"><b>${money(it.list)}</b> list · ${money(it.accept)} accept · ${money(it.floor)} floor</div>
+  ${priceHistoryHtml(it)}
   ${it.aiSource?`<div class="srcTag">🤖 Plan from ${esc(it.aiSource)}</div>`:""}
   <div class="small mut">👁 ${it.views||0} views · ♥ ${it.favorites||0} favorites${it.soldPrice?" · 💵 sold "+money(it.soldPrice):""}</div>
   ${stale(it)?`<div class="notice small">${stale(it)}</div>`:""}
   </div></div>
-  <div class="thumbs">${(it.photos||[]).map((p,i)=>`<figure><img src="${p}"><button data-rmphoto="${i}" title="Remove photo">×</button></figure>`).join("")}</div>
+  <div class="thumbs">${(it.photos||[]).map((p,i)=>`<figure><img src="${p}"><button data-rmphoto="${i}" title="Remove photo">×</button>
+   <figcaption class="small mut" style="text-align:center">${i===0?"⭐ cover":i+1}
+   <button class="btn small" data-movephoto="${i}:-1" title="Move earlier">◀</button>
+   <button class="btn small" data-movephoto="${i}:1" title="Move later">▶</button></figcaption></figure>`).join("")}</div>
   <div class="row">
    <button class="btn small" data-act="addphoto">＋ Add photo</button>
    <button class="btn small" data-act="edititem">✏️ Edit item</button>
@@ -575,6 +713,7 @@ function render(keepPlace=true){
    <button class="btn small danger" data-act="del">Delete</button>
   </div>
   <div data-compare></div>
+  ${toolsHtml(it)}
   <details data-sec="edit" ${openSections.has(it.id+":edit")?"open":""}><summary>✏️ Edit this item — every detail</summary>
    <div class="grid">
     <div><label>Brand</label><input data-e="brand" value="${esc(it.brand||"")}"></div>
@@ -630,6 +769,10 @@ function render(keepPlace=true){
     <div><label>Views</label><input type="number" data-f="views" value="${it.views||0}"></div>
     <div><label>Favorites</label><input type="number" data-f="favorites" value="${it.favorites||0}"></div>
     <div><label>Sold for $ (0 = not sold)</label><input type="number" data-f="soldPrice" value="${it.soldPrice||0}"></div>
+    <div><label>Shipping you paid $</label><input type="number" data-f="shippingCost" value="${it.shippingCost||0}"></div>
+    <div><label>Supplies / packaging $</label><input type="number" data-f="suppliesCost" value="${it.suppliesCost||0}"></div>
+    <div><label>What you paid for it $</label><input type="number" data-f="costPaid" value="${it.costPaid||0}"></div>
+    ${it.soldPrice?`<div><label>Net profit kept</label><div class="price"><b>${money(netProfit(it))}</b></div><span class="small mut">sold − ${esc(it.platform)} fees − shipping − supplies − cost</span></div>`:""}
    </div>
    <h3>Offers</h3>
    ${(it.offers||[]).map(o=>`<div class="plat"><b>${money(o.amount)}</b> from ${esc(o.buyer||"buyer")} · ${esc(o.status||"pending")}<br><span class="small">${offerAdvice(it,o)}</span></div>`).join("")||'<p class="small mut">No offers logged yet.</p>'}
@@ -650,7 +793,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id===el.dataset.id);if(!it)return;
  el.querySelectorAll("details[data-sec]").forEach(d=>d.ontoggle=()=>{const k=it.id+":"+d.dataset.sec;d.open?openSections.add(k):openSections.delete(k)});
  el.querySelectorAll("[data-f]").forEach(inp=>inp.onchange=async()=>{const f=inp.dataset.f;
-  it[f]=["list","accept","floor","views","favorites","soldPrice"].includes(f)?+inp.value||0:inp.value;
+  it[f]=["list","accept","floor","views","favorites","soldPrice","shippingCost","suppliesCost","costPaid"].includes(f)?+inp.value||0:inp.value;
   if(f==="status"&&it.status==="listed"&&!it.listedAt)it.listedAt=Date.now();
   if(it.soldPrice>0)it.status="gone";await save(it);render()});
  el.querySelectorAll("[data-step]").forEach(c=>c.onchange=async()=>{it.steps[+c.dataset.step].done=c.checked;await save(it)});
@@ -661,6 +804,16 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
   if(st)st.textContent=c.checked?"· fixed ✓ (not in copy)":"· still present (disclosed)";
   const dp=el.querySelector("[data-desc]");if(dp)dp.textContent=it.desc;
   toast(c.checked?"Marked fixed — out of the listing copy ✓":"Back to disclosed in the copy")});
+ el.querySelectorAll("[data-post]").forEach(c=>c.onchange=async()=>{it.postChecks=it.postChecks||{};
+  it.postChecks[c.dataset.post]=c.checked;await save(it)});
+ el.querySelectorAll("[data-movephoto]").forEach(b=>b.onclick=async()=>{
+  const[i,d]=b.dataset.movephoto.split(":").map(Number),j=i+d;
+  if(j<0||j>=it.photos.length)return;[it.photos[i],it.photos[j]]=[it.photos[j],it.photos[i]];
+  await save(it);render();toast(j===0?"New cover photo ⭐":"Photo moved")});
+ const hAmt=el.querySelector("[data-helperamt]"),hPlat=el.querySelector("[data-helperplat]"),hOut=el.querySelector("[data-helperout]");
+ const updHelper=()=>{if(!hAmt||!hOut)return;const v=offerVerdict(it,+hAmt.value,hPlat?hPlat.value:it.platform);
+  hOut.innerHTML=v.action?esc(v.action)+`<br><span class="mut">Reply: “${esc(v.reply)}”</span>`:"Enter an offer — instant take / counter / decline."};
+ if(hAmt){hAmt.oninput=updHelper;if(hPlat)hPlat.onchange=updHelper}
  el.querySelectorAll("[data-rmphoto]").forEach(b=>b.onclick=async()=>{if(confirm("Remove this photo?")){it.photos.splice(+b.dataset.rmphoto,1);await save(it);render();toast("Photo removed")}});
  el.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const a=b.dataset.act;
   if(a==="del"){if(confirm("Delete this item and its photos?")){items=items.filter(i=>i.id!==it.id);await dbDel(it.id);addTombstone(it.id);render()}}
@@ -675,6 +828,7 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
    it.options=a.options;it.best=a.best;it.tips=a.tips;it.verdict="sell";it.status="ready";it.mode="asis";
    it.reason="Final listing made after fixes — only unfixed flaws are disclosed.";
    if(it.flawItems&&it.flawItems.length&&it.flawItems.every(f=>f.fixed)&&it.condition==="Good")it.condition="Very good / like new";
+   recordPrice(it,"Rules plan (after fixes)",it.list,it.accept,it.floor);
    await save(it);render();toast("Final listing ready — $"+it.list+" on "+it.platform+" ✓")}
   if(a==="edititem"){openSections.add(it.id+":edit");render();
    const d=document.querySelector(`.item[data-id="${it.id}"] details[data-sec="edit"]`);if(d)d.scrollIntoView({behavior:"smooth",block:"center"})}
@@ -687,12 +841,56 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
    if(g("regen").checked){const a=analyze(it);const done=new Set((it.steps||[]).filter(x=>x.done).map(x=>x.s));
     it.steps=a.steps.map(x=>({...x,done:done.has(x.s)}));it.shots=a.shots;it.tips=a.tips;it.options=a.options;
     it.best=a.best;it.title=a.title;it.desc=a.desc;it.reason=a.reason;if(!it.material)it.material=a.material}
-   it.planLocked=true;await save(it);render();toast("Edits saved ✓")}
+   it.planLocked=true;recordPrice(it,"You (edit)",it.list,it.accept,it.floor);await save(it);render();toast("Edits saved ✓")}
+  if(a==="copyfields"){await navigator.clipboard.writeText(fieldsText(it));toast("Fields copied")}
+  if(a==="marklisted"){it.status="listed";it.listedAt=Date.now();
+   it.postChecks=it.postChecks||{};it.postChecks[6]=true;await save(it);render();toast("Marked listed today ✓ — nudges will watch it")}
+  if(a==="copyreply"){const amt=+el.querySelector("[data-helperamt]").value;
+   const v=offerVerdict(it,amt,el.querySelector("[data-helperplat]").value);
+   if(!v.reply)return toast("Enter the offer amount first");
+   await navigator.clipboard.writeText(v.reply);toast("Reply copied — paste it to the buyer")}
+  if(a==="loghelper"){const amt=+el.querySelector("[data-helperamt]").value;if(!amt)return toast("Enter the offer amount");
+   it.offers=it.offers||[];it.offers.push({amount:amt,buyer:"",status:"pending",at:Date.now(),
+    platform:el.querySelector("[data-helperplat]").value});await save(it);render();toast("Offer logged ✓")}
   if(a==="askboth"){askBoth(it.id)}
   if(a==="addphoto"){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.multiple=true;
    inp.onchange=async()=>{for(const f of inp.files){const d=await compress(f);if(d)it.photos.push(d)}await save(it);render();toast("Photo added ✓")};inp.click()}
  })})}
 $("#search").oninput=render;
+
+/* ---------- Profit goal + Box to Bucks batch queue ---------- */
+$("#profitGoal").onchange=e=>{localStorage.setItem("profitGoal",+e.target.value||0);render()};
+let boxQueue=[],boxIdx=0;
+function renderBox(){const box=$("#boxQueue");
+ if(!boxQueue.length){box.innerHTML="";return}
+ if(boxIdx>=boxQueue.length){box.innerHTML=`<div class="notice small">🎉 Box done — ${boxQueue.length} item(s) sorted into your pile below. Price/list them one pile at a time.</div>`;
+  boxQueue=[];boxIdx=0;return}
+ box.innerHTML=`<div class="notice"><b>📦 Item ${boxIdx+1} of ${boxQueue.length}</b> — tap a verdict:
+ <div style="margin:10px 0"><img src="${boxQueue[boxIdx]}" style="max-width:260px;max-height:260px;border-radius:12px"></div>
+ <div class="row">
+  <button class="btn small primary" data-box="sell">💰 Sell it</button>
+  <button class="btn small" data-box="bundle">🧺 Bundle</button>
+  <button class="btn small warn" data-box="fix_first">🔧 Fix first</button>
+  <button class="btn small" data-box="donate">🎁 Donate</button>
+  <button class="btn small danger" data-box="toss">🗑 Toss</button>
+  <button class="btn small" data-box="skip">Skip photo</button>
+ </div></div>`;
+ box.querySelectorAll("[data-box]").forEach(b=>b.onclick=async()=>{
+  const v=b.dataset.box,photo=boxQueue[boxIdx];boxIdx++;
+  if(v!=="skip"){const d=formData();d.flawItems=parseFlaws(d.flaws);const a=analyze(d);
+   const it={id:uid(),created:Date.now(),...d,photos:[photo],material:a.material,mode:"auto",
+    verdict:v,reason:"Box to Bucks batch sort — verdict tapped by you. Add details/Ask both AIs to price it.",
+    options:a.options,best:a.best,platform:a.best,list:a.list,accept:a.accept,floor:a.floor,
+    steps:a.steps,shots:a.shots,title:a.title,desc:a.desc,tips:a.tips,
+    status:v==="fix_first"?"fixing":v==="bundle"?"bundle":v==="donate"||v==="toss"?"gone":"ready",
+    listedAt:null,views:0,favorites:0,offers:[],soldPrice:0,priceHistory:[]};
+   recordPrice(it,"Rules plan (Box to Bucks)",it.list,it.accept,it.floor);
+   items.unshift(it);await save(it)}
+  renderBox();render()})}
+$("#boxStart").onclick=()=>{if(!staged.length)return toast("Add box photos above first 📸");
+ boxQueue=staged.slice();boxIdx=0;staged=[];renderStaged();renderBox();
+ $("#boxCard").scrollIntoView({behavior:"smooth",block:"center"});
+ toast("Box to Bucks: "+boxQueue.length+" photo(s) — tap verdicts one at a time")};
 /* seed her 2 items */
 $("#seedBtn").onclick=async()=>{
  const seeds=[
@@ -812,17 +1010,19 @@ function buildPlan(p,d){const name=p==="groq"?"Groq":"Gemini";
   material:String(d.material||""),category:cat,condition:cond,flaws:String(d.flaws||""),retail:+d.retail||0};
  fields.flawItems=parseFlaws(fields.flaws);
  const a=analyze(fields);
- const sane=(v,fb)=>{v=+v;return v>0&&v<10000?Math.round(v):fb};
- let list=sane(d.list,a.list),accept=Math.min(sane(d.accept,a.accept),list),floor=Math.min(sane(d.floor,a.floor),accept);
+ const gp=guardAiPrices(fields,d,a);
+ let list=gp.list,accept=gp.accept,floor=gp.floor;
  const verdict=["sell","bundle","fix_first","donate","toss"].includes(d.verdict)?d.verdict:a.verdict;
  const platform=Object.keys(FEES).includes(d.platform)?d.platform:a.best;
  const aiSteps=(Array.isArray(d.fixPlan)?d.fixPlan:[]).filter(x=>typeof x==="string"&&x.trim()).slice(0,6)
   .map(x=>({s:x.trim(),min:10,lift:"AI suggestion",done:false,how:null}));
  const steps=aiSteps.length?[...aiSteps,...a.steps.filter(s=>s.how)]:a.steps;
- return{provider:p,providerName:name,fields,verdict,platform,best:a.best,list,accept,floor,
+ const plan={provider:p,providerName:name,fields,verdict,platform,best:a.best,list,accept,floor,
+  priceNotes:gp.notes,rawList:gp.rawList,priceBounds:gp.bounds,
   options:a.options,steps,shots:a.shots,tips:a.tips,material:a.material,
   title:String(d.title||"").slice(0,70)||a.title,desc:a.desc,
-  reason:(d.why?String(d.why)+" ":"")+a.reason,aiSource:name}}
+  reason:(d.why?String(d.why)+" ":"")+a.reason,aiSource:name};
+ return withPrices(plan,list,accept,floor)}
 const cmpState={}; /* key: "add" | itemId -> {groq:{st,plan,err},gemini:{...}} */
 function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini";
  if(st.st==="loading")return `<div class="cmpCard"><h3>${name}</h3><p class="mut">Asking ${name}… ⏳</p></div>`;
@@ -837,16 +1037,26 @@ function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini
  ${f.flaws?"Flaws: "+esc(f.flaws):"No flaws spotted"}</p>
  <p class="small"><b>Title:</b> ${esc(pl.title)}</p>
  <p class="small"><b>Fix plan:</b></p><ul class="small">${pl.steps.slice(0,5).map(s=>`<li>${esc(s.s)}</li>`).join("")}</ul>
- <p class="small mut">${esc(pl.reason)}</p>
+ ${(pl.priceNotes&&pl.priceNotes.length)?`<p class="small">🛡 ${pl.priceNotes.map(esc).join(" ")}</p>`:""}
+ <p class="small mut">AI price = estimate, not a sold comp. ${esc(pl.reason)}</p>
  <button class="btn small primary" data-cmp="use" data-key="${key}" data-p="${p}">✓ Use ${name}'s plan</button></div>`}
 function cmpBox(key){return key==="add"?$("#compareArea"):
   document.querySelector(`.item[data-id="${key}"] [data-compare]`)}
 function renderCompare(key){const box=cmpBox(key);if(!box||!cmpState[key])return;
  const both=["groq","gemini"].every(p=>cmpState[key][p].st==="ok");
+ const gp=both?cmpState[key].groq.plan:null,mp=both?cmpState[key].gemini.plan:null;
+ const disagree=both&&Math.max(gp.list,mp.list)>=Math.min(gp.list,mp.list)*1.3;
+ const sug=both?suggestedPrices(gp,mp):null;
+ const itForRange=key==="add"?null:items.find(i=>i.id===key);
+ const range=priceRange(itForRange,[gp,mp].filter(Boolean));
  const sel=(id,label)=>`<div><label>${label}</label><select data-mix="${id}">
    <option value="groq">Groq's</option><option value="gemini">Gemini's</option>
    <option value="mine">${key==="add"?"Keep my form":"Keep my edits"}</option></select></div>`;
  box.innerHTML=`<div class="notice"><b>🤖🤖 Both AIs looked — pick the plan you like.</b>
+ ${range&&range.low<range.high?`<p class="small">Likely range <b>${money(range.low)}–${money(range.high)}</b> from plans seen · AI prices are estimates, not sold comps.</p>`:""}
+ ${disagree?`<div class="notice err small"><b>⚠ AIs disagree on price</b> (${money(gp.list)} vs ${money(mp.list)}) — neither checked sold listings. List high, let offers decide.<br>
+ <b>Suggested:</b> ${money(sug.list)} list · ${money(sug.accept)} accept · ${money(sug.floor)} floor
+ <div class="row" style="margin-top:8px"><button class="btn small primary" data-cmp="suggested" data-key="${key}">Use suggested prices (higher plan)</button></div></div>`:""}
  <div class="cmpGrid">${cmpCard(key,"groq")}${cmpCard(key,"gemini")}</div>
  ${both?`<h3>…or mix the best of both</h3><div class="grid">
   ${sel("identity","Item ID (brand/size/condition/flaws)")}${sel("verdict","Verdict + platform")}
@@ -858,7 +1068,10 @@ async function runSide(key,p){const photos=validPhotos(key==="add"?staged.slice(
   (items.find(i=>i.id===key)||{}).photos||[]);
  if(!cmpState[key])cmpState[key]={groq:{st:"loading"},gemini:{st:"loading"}};
  cmpState[key][p]={st:"loading"};renderCompare(key);
- try{cmpState[key][p]={st:"ok",plan:await askProvider(p,photos)}}
+ try{const plan=await askProvider(p,photos);cmpState[key][p]={st:"ok",plan};
+  if(key!=="add"){const it=items.find(i=>i.id===key);
+   if(it){if(!Array.isArray(it.priceHistory)||!it.priceHistory.length)recordPrice(it,"Your current price",it.list,it.accept,it.floor);
+    recordPrice(it,plan.aiSource+" plan",plan.list,plan.accept,plan.floor);save(it,{skipSync:false})}}}
  catch(e){cmpState[key][p]=e.message==="NOKEY"?{st:"nokey"}:{st:"err",err:e.message}}
  renderCompare(key)}
 function validPhotos(a){return (Array.isArray(a)?a:[]).filter(u=>typeof u==="string"&&u.startsWith("data:image/")&&u.includes(","))}
@@ -888,16 +1101,33 @@ function applyPlan(key,plan){ /* plan: merged plan object */
   selCat=f.category;selCond=f.condition;
   chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v);
   chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v);
-  window.__pendingPlan=plan;$("#compareArea").innerHTML="";
+  window.__pendingPlan=plan;
+  window.__seenPrices=["groq","gemini"].filter(p=>cmpState.add&&cmpState.add[p].st==="ok")
+   .map(p=>{const pl=cmpState.add[p].plan;return{source:pl.aiSource+" plan",list:pl.list,accept:pl.accept,floor:pl.floor}});
+  $("#compareArea").innerHTML="";
   $("#addMsg").innerHTML=`<div class="notice small">✓ Using <b>${esc(plan.aiSource)}</b>'s plan — details filled in. Check them, then tap <b>✨ Make my listing</b>.</div>`;
   $("#analyzeBtn").scrollIntoView({behavior:"smooth",block:"center"});return}
  const it=items.find(i=>i.id===key);if(!it)return;
+ const drops=plan.__priceChoice?[]:bigPriceDrop(it,plan);
+ if(drops.length){cmpState[key]=cmpState[key]||{};cmpState[key].pendingApply=plan;
+  const box=cmpBox(key);
+  if(box){box.innerHTML=`<div class="notice err"><b>🛡 Price guardrail — new plan is much lower</b>
+   <p class="small">${esc(plan.aiSource)}'s plan drops your ${drops.join(" + ").toLowerCase()} price: <b>${money(it.list)} list · ${money(it.accept)} accept · ${money(it.floor)} floor</b> → <b>${money(plan.list)} · ${money(plan.accept)} · ${money(plan.floor)}</b>. AI prices are estimates, not sold comps — a lower guess doesn't mean your price was wrong.</p>
+   ${priceHistoryHtml(it)}
+   <div class="row" style="margin-top:10px">
+    <button class="btn small primary" data-cmp="keepprices" data-key="${key}">Keep my prices (${money(it.list)}/${money(it.accept)}/${money(it.floor)})</button>
+    <button class="btn small" data-cmp="newprices" data-key="${key}">Use new lower prices</button>
+    <button class="btn small" data-cmp="close" data-key="${key}">Cancel</button>
+   </div></div>`;
+   try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+  return}
  const oldFixed={};(it.flawItems||[]).forEach(f=>oldFixed[f.text.toLowerCase()]=f.fixed);
  Object.assign(it,plan.fields,{material:plan.material,verdict:plan.verdict,platform:plan.platform,best:plan.best,
   list:plan.list,accept:plan.accept,floor:plan.floor,options:plan.options,steps:plan.steps,shots:plan.shots,
   tips:plan.tips,title:plan.title,desc:plan.desc,reason:plan.reason,aiSource:plan.aiSource,planLocked:true});
  it.flawItems=parseFlaws(it.flaws).map(f=>({...f,fixed:!!oldFixed[f.text.toLowerCase()]}));
  /* photos/status/offers/views/favorites/sold/listedAt untouched */
+ recordPrice(it,plan.aiSource+" plan (applied)",it.list,it.accept,it.floor);
  save(it).then(()=>{render();toast("Now using "+plan.aiSource+"'s plan ✓")})}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cmp]");if(!b)return;
  const key=b.dataset.key,act=b.dataset.cmp;
@@ -905,6 +1135,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-cmp]");if(
    document.querySelector(`.item[data-id="${key}"] [data-compare]`);if(box)box.innerHTML="";return}
  if(act==="retry"){runSide(key,b.dataset.p);return}
  if(act==="use"){applyPlan(key,cmpState[key][b.dataset.p].plan);return}
+ if(act==="suggested"){const g=cmpState[key].groq.plan,m=cmpState[key].gemini.plan;
+  const base=g.list>=m.list?g:m,sug=suggestedPrices(g,m);
+  const pl=withPrices(base,sug.list,sug.accept,sug.floor);
+  pl.aiSource="higher of Groq/Gemini (price guardrail)";applyPlan(key,pl);return}
+ if(act==="keepprices"||act==="newprices"){const pend=cmpState[key]&&cmpState[key].pendingApply;if(!pend)return;
+  const it=items.find(i=>i.id===key);
+  const pl=act==="keepprices"&&it?withPrices(pend,it.list,it.accept,it.floor):pend;
+  pl.__priceChoice=act;applyPlan(key,pl);return}
  if(act==="mix"){const box=key==="add"?$("#compareArea"):
     document.querySelector(`.item[data-id="${key}"] [data-compare]`);
   const pick=id=>box.querySelector(`[data-mix="${id}"]`).value;
@@ -977,7 +1215,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(plainAiError(c.provider==="groq"?"Groq":"Gemini",e))}<br>Model tried: <b>${esc(c.model)}</b>. Your key is untouched — tap <b>Test ${c.provider==="groq"?"Groq":"Gemini"} key</b> in Settings to check it. The quick chips work without AI either way.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v1.9";
+const APP_VERSION="v2.0";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
