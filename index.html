@@ -163,6 +163,17 @@ const CONDS={"New with tags":1,"New without tags":.85,"Very good / like new":.68
 const FEES={"Vinted":0,"eBay":.1325,"Poshmark":.20,"Mercari":.10,"Facebook Marketplace":0,"Depop":.10};
 const DEF_MAT={"Jeans & pants":"Cotton","Leggings & activewear":"Polyester","Bras & intimates":"Nylon","Jackets & coats":"Polyester","Shoes":"Synthetic","Furniture & big items":"Wood"};
 function brandTier(b){b=(b||"").toLowerCase();if(SEARCHED.some(x=>b.includes(x)))return"searched";if(BASIC.some(x=>b.includes(x.trim())))return"basic";return b?"mid":"unknown"}
+function catKind(d){const c=(d.category||"").toLowerCase(),n=((d.name||"")+" "+(d.category||"")).toLowerCase();
+ if(/shoe|sneaker|boot|sandal|heel|trainer/.test(n)||c==="shoes")return"shoes";
+ if(/jean|pant|legging|short|skirt/.test(n)||/jeans|pants|leggings/.test(c))return"bottoms";
+ if(/bag|purse|backpack|wallet|tote/.test(n)||/bags/.test(c))return"bags";
+ if(/electronic|phone|tablet|laptop|console|headphone|speaker|tv\b/.test(n)||c==="electronics")return"electronics";
+ if(/furniture|dresser|table|chair|sofa|couch|bed|fridge|microwave/.test(n)||/furniture/.test(c))return"furniture";
+ if(/bra|intimate|underwear|lingerie/.test(n)||/bras/.test(c))return"intimates";
+ if(/toy|game|puzzle/.test(n)||/toys/.test(c))return"toys";
+ if(/kitchen|home|lamp|decor|dish|pot|pan/.test(n)||/home/.test(c))return"home";
+ if(/top|dress|sweater|hoodie|jacket|coat|shirt|tee|tank|clothing/.test(n)||/tops|dresses|sweaters|jackets|clothing/.test(c))return"tops";
+ return"other"}
 function analyze(d){
  const tier=brandTier(d.brand), base=CATS[d.category]||10, cond=CONDS[d.condition]||.6;
  let val=base*cond*(tier==="searched"?2.2:tier==="mid"?1.15:tier==="basic"?.72:.85);
@@ -208,28 +219,71 @@ function analyze(d){
  const step=(s,min,lift)=>steps.push({s,min,lift,done:false});
  if(/peel/.test(flaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling");
  if(/stain|dirty/.test(flaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns");
- if(/wrinkle|crease/.test(flaws)||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
+ if((/wrinkle|crease/.test(flaws)&&!/shoes/i.test(d.category))||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
  if(/snag|thread/.test(flaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse");
- if(/odor|smell/.test(flaws))step("Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
- step("Check zips, buttons, seams, pockets; note every flaw you find.",5,"Avoids not-as-described returns");
- step("Measure flat (pit-to-pit + length for tops; waist + inseam for pants) and add to listing.",5,"Fewer questions, faster sale");
- const shots=["Front, flat/hung on plain background","Back","Brand + size label (real photo, readable)"];
- if(/jeans|pants|legging/i.test(d.category))shots.push("Waistband + full leg","Back pockets / ankle detail");
- if(/shoes/i.test(d.category))shots.push("Soles","Size label inside","Toe + heel close-ups");
+ const kind=catKind(d);
+ if(/odor|smell/.test(flaws))step(kind==="shoes"?"Air out, sprinkle baking soda inside overnight, shake out; only list when smell is gone, and say so honestly.":"Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
+ if(kind==="shoes"){
+  if(/insole/.test(flaws))step("Insoles missing: either drop in a cheap replacement pair (~$5) and say so, or keep disclosing they're missing like you did — buyers hate surprises.",10,"+$3–8 and fewer returns");
+  step("Wipe uppers, scrub soles/tread, clean toe + heel scuffs; check laces (wash or replace if frayed).",15,"+$3–7 in photos");
+  step("Check soles/tread wear, toe + heel wear, insoles present?, laces, odor, and sole separation (flex each shoe gently). Note every flaw you find.",5,"Avoids not-as-described returns");
+  step("Confirm size from the inside label; add insole length in inches if you can measure it (shoe sizes vary by brand).",5,"Fewer questions, faster sale");
+ }else if(kind==="bottoms"){
+  step("Check zipper/button, seams, pockets, hems, and inner thighs for wear; note every flaw you find.",5,"Avoids not-as-described returns");
+  step("Measure flat: waist (doubled), inseam, and rise; add to listing.",5,"Fewer questions, faster sale");
+ }else if(kind==="tops"){
+  step("Check zips, buttons, seams, pockets, cuffs and collar; note every flaw you find.",5,"Avoids not-as-described returns");
+  step("Measure flat: pit-to-pit + length (shoulder to hem); add to listing.",5,"Fewer questions, faster sale");
+ }else if(kind==="bags"){
+  step("Empty every pocket, wipe inside and out; check corners, straps/handles, zipper, lining and hardware. Note every flaw you find.",10,"Avoids not-as-described returns");
+  step("Measure width × height × depth and strap drop; add to listing.",5,"Fewer questions, faster sale");
+ }else if(kind==="electronics"){
+  step("Test that it powers on and works; check screen, buttons, ports and battery. Factory-reset / sign out of your accounts before listing.",15,"Working + reset = real money; avoids returns");
+  step("Note exact model number and whether charger/cables are included; add dimensions if it's bulky.",5,"Fewer questions, faster sale");
+ }else if(kind==="furniture"){
+  step("Wipe down, tighten loose screws/handles, check drawers/doors open smooth; note scratches, stains and wobbles.",20,"+$5–20 and fewer lowballs");
+  step("Measure length × width × height and note pickup details (stairs? help needed?); add to listing.",5,"Fewer questions, faster sale");
+ }else if(kind==="intimates"){
+  step("Check straps, hooks/eyes, underwire and padding; note any pilling, stretched elastic or flaws.",5,"Avoids not-as-described returns");
+  step("Confirm size from the label (band + cup for bras); add to listing.",3,"Fewer questions, faster sale");
+ }else{
+  step("Clean it, test that it works / all parts are there, and check corners and edges for damage. Note every flaw you find.",10,"Avoids not-as-described returns");
+  step("Measure it (length × width × height) and add dimensions to the listing.",5,"Fewer questions, faster sale");
+ }
+ const shots=kind==="shoes"?["Both shoes together, front","Side profile of one shoe","Soles / tread","Size label inside","Toe + heel close-ups"]
+  :kind==="bottoms"?["Front, flat on plain background","Back","Brand + size label (real photo, readable)","Waistband + full leg","Back pockets / ankle detail"]
+  :kind==="bags"?["Front on plain background","Back","Inside / lining","Strap + hardware detail","Brand logo / label"]
+  :kind==="electronics"?["Front, powered on if possible","Back / model label","Ports + buttons close-up","Everything included (charger/cables)"]
+  :kind==="furniture"?["Front, whole piece","Side angle","Back","Drawers/doors open","Flaw close-ups"]
+  :kind==="intimates"?["Front on plain background","Back (straps + hooks)","Brand + size label (real photo, readable)"]
+  :["Front on plain background","Back","Brand + size/model label (real photo, readable)"];
  if(flaws)shots.push("Flaw close-up with coin for scale");
- shots.push("Any feature detail (logo, pocket, texture)");
+ shots.push(kind==="shoes"?"Any feature detail (logo, material, stitching)":"Any feature detail (logo, pocket, texture)");
  const material=d.material||DEF_MAT[d.category]||"Cotton";
  const title=[d.brand,d.name||d.category.replace(/s$/,""),d.size].filter(Boolean).join(" ").slice(0,70);
  const kw=[d.brand,d.name,d.category,d.size,d.color,material].filter(Boolean).join(", ").toLowerCase();
- const desc=`${[d.brand,d.name].filter(Boolean).join(" ")}${d.size?", size "+d.size:""}${d.color?", "+d.color:""}. Condition: ${d.condition}.${d.flaws?" Please note: "+d.flaws+" — see photos.":" No flaws found; check photos."}\n\nMaterial: ${material}.\nMeasurements: pit to pit ___ in, length ___ in (compare to an item you own).\n\n✨ Offers welcome — send a reasonable one and I'll accept or counter fast. Bundle 2+ items to save on shipping. I ship quickly, usually 1–2 days.\n\nKeywords: ${kw}`;
+ const meas=kind==="shoes"?`Size ${d.size||"___"} (from inside label). Insole length ___ in if measured — shoe sizes vary by brand, compare to a pair you own.`
+  :kind==="bottoms"?"Measurements (flat): waist ___ in, inseam ___ in, rise ___ in (compare to a pair you own)."
+  :kind==="tops"?"Measurements (flat): pit to pit ___ in, length ___ in (compare to an item you own)."
+  :kind==="bags"?"Measurements: ___ in wide × ___ in tall × ___ in deep, strap drop ___ in."
+  :kind==="electronics"?"Model: ___ (see label photo). Includes: ___ (charger/cables — say exactly what's included)."
+  :kind==="furniture"?"Measurements: ___ in long × ___ in wide × ___ in tall. Local pickup — message me to arrange."
+  :kind==="intimates"?`Size ${d.size||"___"} (from label).`
+  :"Measurements: ___ × ___ × ___ in.";
+ const desc=`${[d.brand,d.name].filter(Boolean).join(" ")}${d.size?", size "+d.size:""}${d.color?", "+d.color:""}. Condition: ${d.condition}.${d.flaws?" Please note: "+d.flaws+" — see photos.":" No flaws found; check photos."}\n\nMaterial: ${material}.\n${meas}\n\n✨ Offers welcome — send a reasonable one and I'll accept or counter fast. Bundle 2+ items to save on shipping. I ship quickly, usually 1–2 days.\n\nKeywords: ${kw}`;
  const tips=["Post in the evening (7–10pm) — biggest first-hours push.","Send offers to anyone who favorites it ($1–3 under list).","No favorites in 5 days? Drop $2 — price drops notify likers.","Bundle discount on (10% off 2, 20% off 3+) helps add-ons."];
- if(tier==="searched")tips.unshift("Brand item: measurements in the listing matter more than a price drop.");
+ if(tier==="searched")tips.unshift(kind==="shoes"?"Brand shoes: clear sole + size-label photos matter more than a price drop.":"Brand item: measurements in the listing matter more than a price drop.");
  return{verdict,reason,tier,list,accept,floor,options,best:options[0].platform,steps,shots,material,title,desc,tips};
 }
 /* ---------- State ---------- */
 let items=[],staged=[],groupMode="one",selCat="Women's tops",selCond="Very good / like new",tab="all";
 const uid=()=>Date.now()+"-"+Math.random().toString(36).slice(2,8);
-async function load(){await idb();items=(await dbAll())||[];items.sort((a,b)=>b.created-a.created);render()}
+async function load(){await idb();items=(await dbAll())||[];items.sort((a,b)=>b.created-a.created);
+ for(const it of items){try{const a=analyze(it);const done=new Set((it.steps||[]).filter(s=>s.done).map(s=>s.s));
+  const steps=a.steps.map(s=>({...s,done:done.has(s.s)}));
+  if(JSON.stringify(steps)!==JSON.stringify(it.steps)||a.desc!==it.desc||JSON.stringify(a.shots)!==JSON.stringify(it.shots)){
+   it.steps=steps;it.desc=a.desc;it.shots=a.shots;it.tips=a.tips;await save(it)}}catch(_){}}
+ render()}
 async function save(it){await dbPut(it)}
 /* ---------- Photo intake ---------- */
 function compress(file){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
@@ -413,8 +467,11 @@ $("#csvBtn").onclick=()=>{const rows=[["Title","Brand","Size","Category","Condit
  items.forEach(i=>rows.push([i.title,i.brand,i.size,i.category,i.condition,i.verdict,i.platform,i.list,i.accept,i.floor,i.status,i.views,i.favorites,i.soldPrice]));
  download("reselling.csv",rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv")};
 /* AI settings + identify */
-const AI_MODELS={groq:"meta-llama/llama-4-scout-17b-16e-instruct",gemini:"gemini-2.0-flash"};
-function aiCfg(){return{provider:localStorage.getItem("aiProvider")||"groq",key:localStorage.getItem("aiKey")||"",model:localStorage.getItem("aiModel")||""}}
+const AI_MODELS={groq:"qwen/qwen3.8-27b",gemini:"gemini-2.0-flash"};
+const DEAD_MODELS=/llama-4-scout|qwen3\.6/i;
+function aiCfg(){const provider=localStorage.getItem("aiProvider")||"groq";let model=localStorage.getItem("aiModel")||"";
+ if(provider==="groq"&&DEAD_MODELS.test(model)){model=AI_MODELS.groq;localStorage.setItem("aiModel",model)}
+ return{provider,key:localStorage.getItem("aiKey")||"",model}}
 function showAi(){const c=aiCfg();$("#aiProvider").value=c.provider;$("#aiKey").value=c.key;$("#aiModel").value=c.model||AI_MODELS[c.provider]}
 $("#aiProvider").onchange=()=>{$("#aiModel").value=AI_MODELS[$("#aiProvider").value]};
 $("#saveAi").onclick=()=>{localStorage.setItem("aiProvider",$("#aiProvider").value);localStorage.setItem("aiKey",$("#aiKey").value.trim());
@@ -441,7 +498,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
   if(CATS[d.category]){selCat=d.category;chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v)}
   if(CONDS[d.condition]){selCond=d.condition;chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v)}
   msg.innerHTML='<div class="notice small">AI filled the details — check them, fix anything wrong, then ✨ Make my listing.</div>';
- }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed (${esc(e.message)}). No harm — use the quick chips instead.</div>`}};
+ }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
