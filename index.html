@@ -171,7 +171,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </details>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Sort It, Sell It v2.0 · Dec 21, 2026 (price guardrails + selling tools)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v2.1 · Dec 21, 2026 (comparison panel stays put)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
@@ -194,6 +194,30 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(n%1?2:0);
 let toastTimer;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3200)}
 const openSections=new Set(); /* "itemId:prices"|"itemId:track" — survives rerenders so page height/place holds */
+/* Compare state lives OUTSIDE the item DOM and is persisted, so a render()
+   (auto-sync, save, search) can never make the Groq-vs-Gemini panel vanish.
+   Only the explicit Close button (or applying a plan) removes it. */
+let cmpState={};
+try{cmpState=JSON.parse(sessionStorage.getItem("cmpState")||"{}")||{}}catch(_){cmpState={}}
+for(const k of Object.keys(cmpState))for(const pr of["groq","gemini"])
+ if(cmpState[k]&&cmpState[k][pr]&&cmpState[k][pr].st==="loading")
+  cmpState[k][pr]={st:"err",err:"That ask was interrupted (app reopened) — tap Retry."};
+function persistCmp(){try{sessionStorage.setItem("cmpState",JSON.stringify(cmpState))}catch(_){}}
+function closeCompare(key){delete cmpState[key];persistCmp();
+ const box=key==="add"?$("#compareArea"):document.querySelector(`.item[data-id="${key}"] [data-compare]`);
+ if(box)box.innerHTML=""}
+/* unsaved typing in edit/offer/helper fields survives rerenders too */
+const preservedInputs={};
+document.addEventListener("input",e=>{const t=e.target,el=t.closest&&t.closest(".item");if(!el)return;
+ const k=t.dataset.e?"e:"+t.dataset.e:t.hasAttribute("data-helperamt")?"helperamt":
+  t.hasAttribute("data-offeramt")?"offeramt":t.hasAttribute("data-offerbuyer")?"offerbuyer":null;
+ if(k)(preservedInputs[el.dataset.id]=preservedInputs[el.dataset.id]||{})[k]=t.value});
+function restorePreservedInputs(){for(const[id,fields]of Object.entries(preservedInputs)){
+ const el=document.querySelector(`.item[data-id="${id}"]`);if(!el)continue;
+ for(const[k,v]of Object.entries(fields)){
+  const inp=k.startsWith("e:")?el.querySelector(`[data-e="${k.slice(2)}"]`):
+   el.querySelector(`[data-${k}]`);
+  if(inp&&document.activeElement!==inp)inp.value=v}}}
 /* ---------- IndexedDB ---------- */
 let db;
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("reselling-app",1);
@@ -781,7 +805,7 @@ function render(keepPlace=true){
    <button class="btn small" data-act="addoffer">Log offer</button></div>
   </details>
  </article>`).join(""):'<div class="card mut">Nothing here yet — add photos above, or import your 2 current items.</div>';
- wireItems();
+ wireItems();restoreComparePanels();restorePreservedInputs();
  /* restore place: expanded sections kept their height, so same scrollY = same spot */
  if(keepPlace&&window.scrollY!==_y)window.scrollTo(0,_y);
  requestAnimationFrame(()=>{if(keepPlace&&Math.abs(window.scrollY-_y)>1)window.scrollTo(0,_y);
@@ -1023,7 +1047,7 @@ function buildPlan(p,d){const name=p==="groq"?"Groq":"Gemini";
   title:String(d.title||"").slice(0,70)||a.title,desc:a.desc,
   reason:(d.why?String(d.why)+" ":"")+a.reason,aiSource:name};
  return withPrices(plan,list,accept,floor)}
-const cmpState={}; /* key: "add" | itemId -> {groq:{st,plan,err},gemini:{...}} */
+/* cmpState declared + persisted near openSections (top of script) */
 function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini";
  if(st.st==="loading")return `<div class="cmpCard"><h3>${name}</h3><p class="mut">Asking ${name}… ⏳</p></div>`;
  if(st.st==="nokey")return `<div class="cmpCard"><h3>${name}</h3><p>No ${name} key saved <b>on this device</b> yet. AI keys never sync between phone and computer (for safety) — if you added it on your phone, add the same ${name} key here too: scroll to <b>Settings</b> below, pick ${name}, paste key, <b>Save AI settings</b>, then tap Ask both AIs again.</p></div>`;
@@ -1042,16 +1066,18 @@ function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini
  <button class="btn small primary" data-cmp="use" data-key="${key}" data-p="${p}">✓ Use ${name}'s plan</button></div>`}
 function cmpBox(key){return key==="add"?$("#compareArea"):
   document.querySelector(`.item[data-id="${key}"] [data-compare]`)}
-function renderCompare(key){const box=cmpBox(key);if(!box||!cmpState[key])return;
+function renderCompare(key,opts={}){const box=cmpBox(key);if(!box||!cmpState[key])return;
  const both=["groq","gemini"].every(p=>cmpState[key][p].st==="ok");
  const gp=both?cmpState[key].groq.plan:null,mp=both?cmpState[key].gemini.plan:null;
  const disagree=both&&Math.max(gp.list,mp.list)>=Math.min(gp.list,mp.list)*1.3;
  const sug=both?suggestedPrices(gp,mp):null;
  const itForRange=key==="add"?null:items.find(i=>i.id===key);
  const range=priceRange(itForRange,[gp,mp].filter(Boolean));
- const sel=(id,label)=>`<div><label>${label}</label><select data-mix="${id}">
-   <option value="groq">Groq's</option><option value="gemini">Gemini's</option>
-   <option value="mine">${key==="add"?"Keep my form":"Keep my edits"}</option></select></div>`;
+ const mixSel=(cmpState[key]&&cmpState[key].mix)||{};
+ const sel=(id,label)=>`<div><label>${label}</label><select data-mix="${id}" data-key="${key}">
+   <option value="groq" ${mixSel[id]==="groq"?"selected":""}>Groq's</option>
+   <option value="gemini" ${mixSel[id]==="gemini"?"selected":""}>Gemini's</option>
+   <option value="mine" ${mixSel[id]==="mine"?"selected":""}>${key==="add"?"Keep my form":"Keep my edits"}</option></select></div>`;
  box.innerHTML=`<div class="notice"><b>🤖🤖 Both AIs looked — pick the plan you like.</b>
  ${range&&range.low<range.high?`<p class="small">Likely range <b>${money(range.low)}–${money(range.high)}</b> from plans seen · AI prices are estimates, not sold comps.</p>`:""}
  ${disagree?`<div class="notice err small"><b>⚠ AIs disagree on price</b> (${money(gp.list)} vs ${money(mp.list)}) — neither checked sold listings. List high, let offers decide.<br>
@@ -1063,17 +1089,33 @@ function renderCompare(key){const box=cmpBox(key);if(!box||!cmpState[key])return
   ${sel("prices","Prices")}${sel("fix","Fix-up plan")}${sel("title","Title + description")}</div>
   <button class="btn small warn" data-cmp="mix" data-key="${key}" style="margin-top:10px">🧩 Use my mix</button>`:""}
  <button class="btn small" data-cmp="close" data-key="${key}" style="margin-top:10px">Close comparison</button></div>`;
- try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+ if(opts.scroll!==false)try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+/* called after every render(): panels come back exactly as they were */
+function restoreComparePanels(){for(const key of Object.keys(cmpState)){
+  if(key!=="add"&&!items.some(i=>i.id===key)){delete cmpState[key];persistCmp();continue}
+  if(cmpState[key]&&cmpState[key].pendingApply){renderGuardrail(key);continue}
+  renderCompare(key,{scroll:false})}}
+function renderGuardrail(key){const pend=cmpState[key]&&cmpState[key].pendingApply;
+ const it=items.find(i=>i.id===key),box=cmpBox(key);if(!pend||!it||!box)return;
+ const drops=bigPriceDrop(it,pend);
+ box.innerHTML=`<div class="notice err"><b>🛡 Price guardrail — new plan is much lower</b>
+  <p class="small">${esc(pend.aiSource)}'s plan drops your ${(drops.join(" + ")||"price").toLowerCase()} price: <b>${money(it.list)} list · ${money(it.accept)} accept · ${money(it.floor)} floor</b> → <b>${money(pend.list)} · ${money(pend.accept)} · ${money(pend.floor)}</b>. AI prices are estimates, not sold comps — a lower guess doesn't mean your price was wrong.</p>
+  ${priceHistoryHtml(it)}
+  <div class="row" style="margin-top:10px">
+   <button class="btn small primary" data-cmp="keepprices" data-key="${key}">Keep my prices (${money(it.list)}/${money(it.accept)}/${money(it.floor)})</button>
+   <button class="btn small" data-cmp="newprices" data-key="${key}">Use new lower prices</button>
+   <button class="btn small" data-cmp="close" data-key="${key}">Cancel</button>
+  </div></div>`}
 async function runSide(key,p){const photos=validPhotos(key==="add"?staged.slice():
   (items.find(i=>i.id===key)||{}).photos||[]);
  if(!cmpState[key])cmpState[key]={groq:{st:"loading"},gemini:{st:"loading"}};
- cmpState[key][p]={st:"loading"};renderCompare(key);
+ cmpState[key][p]={st:"loading"};persistCmp();renderCompare(key,{scroll:false});
  try{const plan=await askProvider(p,photos);cmpState[key][p]={st:"ok",plan};
   if(key!=="add"){const it=items.find(i=>i.id===key);
    if(it){if(!Array.isArray(it.priceHistory)||!it.priceHistory.length)recordPrice(it,"Your current price",it.list,it.accept,it.floor);
     recordPrice(it,plan.aiSource+" plan",plan.list,plan.accept,plan.floor);save(it,{skipSync:false})}}}
  catch(e){cmpState[key][p]=e.message==="NOKEY"?{st:"nokey"}:{st:"err",err:e.message}}
- renderCompare(key)}
+ persistCmp();renderCompare(key,{scroll:false})}
 function validPhotos(a){return (Array.isArray(a)?a:[]).filter(u=>typeof u==="string"&&u.startsWith("data:image/")&&u.includes(","))}
 function askBoth(key){try{
  const photos=validPhotos(key==="add"?staged:(items.find(i=>i.id===key)||{}).photos||[]);
@@ -1086,7 +1128,7 @@ function askBoth(key){try{
  /* keys live per-device and never sync — check up front so a keyless device gets an instant, plain card */
  const has={groq:!!providerCfg("groq").key,gemini:!!providerCfg("gemini").key};
  cmpState[key]={groq:{st:has.groq?"loading":"nokey"},gemini:{st:has.gemini?"loading":"nokey"}};
- renderCompare(key);
+ persistCmp();renderCompare(key);
  if(!has.groq&&!has.gemini){toast("No AI keys on this device yet — see the cards below ↓");return}
  toast("Asking "+[has.groq?"Groq":null,has.gemini?"Gemini":null].filter(Boolean).join(" + ")+"… ⏳");
  if(has.groq)runSide(key,"groq");
@@ -1104,22 +1146,15 @@ function applyPlan(key,plan){ /* plan: merged plan object */
   window.__pendingPlan=plan;
   window.__seenPrices=["groq","gemini"].filter(p=>cmpState.add&&cmpState.add[p].st==="ok")
    .map(p=>{const pl=cmpState.add[p].plan;return{source:pl.aiSource+" plan",list:pl.list,accept:pl.accept,floor:pl.floor}});
-  $("#compareArea").innerHTML="";
+  delete cmpState.add;persistCmp();$("#compareArea").innerHTML="";
   $("#addMsg").innerHTML=`<div class="notice small">✓ Using <b>${esc(plan.aiSource)}</b>'s plan — details filled in. Check them, then tap <b>✨ Make my listing</b>.</div>`;
   $("#analyzeBtn").scrollIntoView({behavior:"smooth",block:"center"});return}
  const it=items.find(i=>i.id===key);if(!it)return;
  const drops=plan.__priceChoice?[]:bigPriceDrop(it,plan);
- if(drops.length){cmpState[key]=cmpState[key]||{};cmpState[key].pendingApply=plan;
+ if(drops.length){cmpState[key]=cmpState[key]||{};cmpState[key].pendingApply=plan;persistCmp();
+  renderGuardrail(key);
   const box=cmpBox(key);
-  if(box){box.innerHTML=`<div class="notice err"><b>🛡 Price guardrail — new plan is much lower</b>
-   <p class="small">${esc(plan.aiSource)}'s plan drops your ${drops.join(" + ").toLowerCase()} price: <b>${money(it.list)} list · ${money(it.accept)} accept · ${money(it.floor)} floor</b> → <b>${money(plan.list)} · ${money(plan.accept)} · ${money(plan.floor)}</b>. AI prices are estimates, not sold comps — a lower guess doesn't mean your price was wrong.</p>
-   ${priceHistoryHtml(it)}
-   <div class="row" style="margin-top:10px">
-    <button class="btn small primary" data-cmp="keepprices" data-key="${key}">Keep my prices (${money(it.list)}/${money(it.accept)}/${money(it.floor)})</button>
-    <button class="btn small" data-cmp="newprices" data-key="${key}">Use new lower prices</button>
-    <button class="btn small" data-cmp="close" data-key="${key}">Cancel</button>
-   </div></div>`;
-   try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+  if(box)try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}
   return}
  const oldFixed={};(it.flawItems||[]).forEach(f=>oldFixed[f.text.toLowerCase()]=f.fixed);
  Object.assign(it,plan.fields,{material:plan.material,verdict:plan.verdict,platform:plan.platform,best:plan.best,
@@ -1128,11 +1163,14 @@ function applyPlan(key,plan){ /* plan: merged plan object */
  it.flawItems=parseFlaws(it.flaws).map(f=>({...f,fixed:!!oldFixed[f.text.toLowerCase()]}));
  /* photos/status/offers/views/favorites/sold/listedAt untouched */
  recordPrice(it,plan.aiSource+" plan (applied)",it.list,it.accept,it.floor);
+ delete cmpState[key];persistCmp();
  save(it).then(()=>{render();toast("Now using "+plan.aiSource+"'s plan ✓")})}
+document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closest("[data-mix]");
+ if(!s)return;const key=s.dataset.key;if(!cmpState[key])return;
+ cmpState[key].mix=cmpState[key].mix||{};cmpState[key].mix[s.dataset.mix]=s.value;persistCmp()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cmp]");if(!b)return;
  const key=b.dataset.key,act=b.dataset.cmp;
- if(act==="close"){const box=key==="add"?$("#compareArea"):
-   document.querySelector(`.item[data-id="${key}"] [data-compare]`);if(box)box.innerHTML="";return}
+ if(act==="close"){closeCompare(key);return}
  if(act==="retry"){runSide(key,b.dataset.p);return}
  if(act==="use"){applyPlan(key,cmpState[key][b.dataset.p].plan);return}
  if(act==="suggested"){const g=cmpState[key].groq.plan,m=cmpState[key].gemini.plan;
@@ -1215,7 +1253,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(plainAiError(c.provider==="groq"?"Groq":"Gemini",e))}<br>Model tried: <b>${esc(c.model)}</b>. Your key is untouched — tap <b>Test ${c.provider==="groq"?"Groq":"Gemini"} key</b> in Settings to check it. The quick chips work without AI either way.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v2.0";
+const APP_VERSION="v2.1";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
@@ -1328,7 +1366,9 @@ async function syncNow(manual){
     await fs.setDoc(fs.doc(db,"sortit-sync",code,"items",t.id),{deleted:true,updatedAt:t.deletedAt})}
   localStorage.setItem("syncHashes",JSON.stringify(hashes));
   localStorage.setItem("lastSynced",String(Date.now()));
-  items.sort((a,b)=>b.created-a.created);render();
+  /* only rerender when remote data actually changed — a push-only sync must
+     never rebuild the page under an open comparison/edit/tools panel */
+  if(pulled>0){items.sort((a,b)=>b.created-a.created);render()}
   setSyncStatus("✅ Synced — code "+code+" · "+items.length+" item(s)"+(pulled?" · "+pulled+" pulled":"")+(pushed?" · "+pushed+" pushed":"")+
    (photosSkipped?" · ⚠ "+photosSkipped+" photo(s) too large to sync (still safe on this device; smaller photos sync fine)":""));
   if(manual)toast("Synced ✓");
