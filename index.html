@@ -87,6 +87,11 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </div>
 <label>Category</label><div class="chips" id="catChips"></div>
 <label>Condition</label><div class="chips" id="condChips"></div>
+<label>How do you want to handle it?</label><div class="chips" id="modeChips">
+<button class="chip on" data-m="auto">Let the app decide</button>
+<button class="chip" data-m="asis">List as-is now</button>
+<button class="chip" data-m="fixfirst">Fix first, then list</button>
+</div>
 <label>Flaws / notes (optional)</label>
 <textarea id="fFlaws" placeholder="e.g. small peeling spot, wrinkles from storage, snag on front — or leave blank"></textarea>
 <div class="row" style="margin-top:12px">
@@ -163,6 +168,8 @@ const CONDS={"New with tags":1,"New without tags":.85,"Very good / like new":.68
 const FEES={"Vinted":0,"eBay":.1325,"Poshmark":.20,"Mercari":.10,"Facebook Marketplace":0,"Depop":.10};
 const DEF_MAT={"Jeans & pants":"Cotton","Leggings & activewear":"Polyester","Bras & intimates":"Nylon","Jackets & coats":"Polyester","Shoes":"Synthetic","Furniture & big items":"Wood"};
 function brandTier(b){b=(b||"").toLowerCase();if(SEARCHED.some(x=>b.includes(x)))return"searched";if(BASIC.some(x=>b.includes(x.trim())))return"basic";return b?"mid":"unknown"}
+function parseFlaws(t){return String(t||"").split(/;|\band\b|,/i).map(x=>x.trim()).filter(x=>x.length>2).map(text=>({text,fixed:false}))}
+function disclosedFlaws(d){return Array.isArray(d.flawItems)&&d.flawItems.length?d.flawItems.filter(f=>!f.fixed).map(f=>f.text).join("; "):(d.flaws||"")}
 function catKind(d){const c=(d.category||"").toLowerCase(),n=((d.name||"")+" "+(d.category||"")).toLowerCase();
  if(/shoe|sneaker|boot|sandal|heel|trainer/.test(n)||c==="shoes")return"shoes";
  if(/jean|pant|legging|short|skirt/.test(n)||/jeans|pants|leggings/.test(c))return"bottoms";
@@ -180,7 +187,7 @@ function analyze(d){
  if(d.retail)val=Math.max(val,Math.min(d.retail*.7,d.retail*cond*(tier==="searched"?.85:.65)));
  const niche=/skull|moto|biker|leather|vintage|collectible|graphic|embroider/i.test((d.name||"")+" "+(d.flaws||""));
  if(niche)val*=1.55;
- const flaws=(d.flaws||"").toLowerCase();
+ const flaws=disclosedFlaws(d).toLowerCase(), origFlaws=(d.flaws||"").toLowerCase();
  const fixable=/peel|stain|wrinkle|snag|thread|odor|smell|button|zip|dirty|scuff|crease/.test(flaws);
  if(flaws)val*=.82;
  val=Math.max(2,val);
@@ -217,14 +224,14 @@ function analyze(d){
  // fix steps
  const steps=[];
  const step=(s,min,lift)=>steps.push({s,min,lift,done:false});
- if(/peel/.test(flaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling");
- if(/stain|dirty/.test(flaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns");
- if((/wrinkle|crease/.test(flaws)&&!/shoes/i.test(d.category))||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
- if(/snag|thread/.test(flaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse");
+ if(/peel/.test(origFlaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling");
+ if(/stain|dirty/.test(origFlaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns");
+ if((/wrinkle|crease/.test(origFlaws)&&!/shoes/i.test(d.category))||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
+ if(/snag|thread/.test(origFlaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse");
  const kind=catKind(d);
- if(/odor|smell/.test(flaws))step(kind==="shoes"?"Air out, sprinkle baking soda inside overnight, shake out; only list when smell is gone, and say so honestly.":"Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
+ if(/odor|smell/.test(origFlaws))step(kind==="shoes"?"Air out, sprinkle baking soda inside overnight, shake out; only list when smell is gone, and say so honestly.":"Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
  if(kind==="shoes"){
-  if(/insole/.test(flaws))step("Insoles missing: either drop in a cheap replacement pair (~$5) and say so, or keep disclosing they're missing like you did — buyers hate surprises.",10,"+$3–8 and fewer returns");
+  if(/insole/.test(origFlaws))step("Insoles missing: either drop in a cheap replacement pair (~$5) and say so, or keep disclosing they're missing like you did — buyers hate surprises.",10,"+$3–8 and fewer returns");
   step("Wipe uppers, scrub soles/tread, clean toe + heel scuffs; check laces (wash or replace if frayed).",15,"+$3–7 in photos");
   step("Check soles/tread wear, toe + heel wear, insoles present?, laces, odor, and sole separation (flex each shoe gently). Note every flaw you find.",5,"Avoids not-as-described returns");
   step("Confirm size from the inside label; add insole length in inches if you can measure it (shoe sizes vary by brand).",5,"Fewer questions, faster sale");
@@ -270,16 +277,16 @@ function analyze(d){
   :kind==="furniture"?"Measurements: ___ in long × ___ in wide × ___ in tall. Local pickup — message me to arrange."
   :kind==="intimates"?`Size ${d.size||"___"} (from label).`
   :"Measurements: ___ × ___ × ___ in.";
- const desc=`${[d.brand,d.name].filter(Boolean).join(" ")}${d.size?", size "+d.size:""}${d.color?", "+d.color:""}. Condition: ${d.condition}.${d.flaws?" Please note: "+d.flaws+" — see photos.":" No flaws found; check photos."}\n\nMaterial: ${material}.\n${meas}\n\n✨ Offers welcome — send a reasonable one and I'll accept or counter fast. Bundle 2+ items to save on shipping. I ship quickly, usually 1–2 days.\n\nKeywords: ${kw}`;
+ const desc=`${[d.brand,d.name].filter(Boolean).join(" ")}${d.size?", size "+d.size:""}${d.color?", "+d.color:""}. Condition: ${d.condition}.${disclosedFlaws(d)?" Please note: "+disclosedFlaws(d)+" — see photos.":" No flaws found; check photos."}\n\nMaterial: ${material}.\n${meas}\n\n✨ Offers welcome — send a reasonable one and I'll accept or counter fast. Bundle 2+ items to save on shipping. I ship quickly, usually 1–2 days.\n\nKeywords: ${kw}`;
  const tips=["Post in the evening (7–10pm) — biggest first-hours push.","Send offers to anyone who favorites it ($1–3 under list).","No favorites in 5 days? Drop $2 — price drops notify likers.","Bundle discount on (10% off 2, 20% off 3+) helps add-ons."];
  if(tier==="searched")tips.unshift(kind==="shoes"?"Brand shoes: clear sole + size-label photos matter more than a price drop.":"Brand item: measurements in the listing matter more than a price drop.");
  return{verdict,reason,tier,list,accept,floor,options,best:options[0].platform,steps,shots,material,title,desc,tips};
 }
 /* ---------- State ---------- */
-let items=[],staged=[],groupMode="one",selCat="Women's tops",selCond="Very good / like new",tab="all";
+let items=[],staged=[],groupMode="one",selCat="Women's tops",selCond="Very good / like new",tab="all",selMode="auto";
 const uid=()=>Date.now()+"-"+Math.random().toString(36).slice(2,8);
 async function load(){await idb();items=(await dbAll())||[];items.sort((a,b)=>b.created-a.created);
- for(const it of items){try{const a=analyze(it);const done=new Set((it.steps||[]).filter(s=>s.done).map(s=>s.s));
+ for(const it of items){try{if(!Array.isArray(it.flawItems))it.flawItems=parseFlaws(it.flaws);const a=analyze(it);const done=new Set((it.steps||[]).filter(s=>s.done).map(s=>s.s));
   const steps=a.steps.map(s=>({...s,done:done.has(s.s)}));
   if(JSON.stringify(steps)!==JSON.stringify(it.steps)||a.desc!==it.desc||JSON.stringify(a.shots)!==JSON.stringify(it.shots)){
    it.steps=steps;it.desc=a.desc;it.shots=a.shots;it.tips=a.tips;await save(it)}}catch(_){}}
@@ -333,6 +340,7 @@ function chips(el,vals,get,set){el.innerHTML=vals.map(v=>`<button class="chip${v
  el.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{set(b.dataset.v);chips(el,vals,get,set)})}
 chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v);
 chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v);
+$$("#modeChips .chip").forEach(b=>b.onclick=()=>{selMode=b.dataset.m;$$("#modeChips .chip").forEach(x=>x.classList.toggle("on",x===b))});
 $$("#groupChips .chip").forEach(b=>b.onclick=()=>{groupMode=b.dataset.g;$$("#groupChips .chip").forEach(x=>x.classList.toggle("on",x===b))});
 /* create items */
 function formData(){return{brand:$("#fBrand").value.trim(),name:$("#fName").value.trim(),size:$("#fSize").value.trim(),
@@ -342,12 +350,14 @@ async function createItems(trackOnly){
  const d=formData();
  if(!d.brand&&!d.name&&!staged.length){toast("Add a photo or at least a brand/item name first");return}
  const groups=groupMode==="each"&&staged.length?staged.map(s=>[s]):[staged.slice()];
- for(const photos of groups){const a=analyze(d);
-  const it={id:uid(),created:Date.now(),...d,photos,material:a.material,verdict:a.verdict,reason:a.reason,
+ for(const photos of groups){d.flawItems=parseFlaws(d.flaws);const a=analyze(d);
+  const it={id:uid(),created:Date.now(),...d,photos,material:a.material,mode:selMode,verdict:a.verdict,reason:a.reason,
    options:a.options,best:a.best,platform:a.best,list:a.list,accept:a.accept,floor:a.floor,
    steps:a.steps,shots:a.shots,title:a.title,desc:a.desc,tips:a.tips,
-   status:trackOnly?"listed":(a.verdict==="fix_first"?"fixing":a.verdict==="bundle"?"bundle":a.verdict==="donate"||a.verdict==="toss"?"gone":"ready"),
+   status:trackOnly?"listed":(selMode==="fixfirst"?"fixing":selMode==="asis"?"ready":a.verdict==="fix_first"?"fixing":a.verdict==="bundle"?"bundle":a.verdict==="donate"||a.verdict==="toss"?"gone":"ready"),
    listedAt:trackOnly?Date.now():null,views:0,favorites:0,offers:[],soldPrice:0};
+  if(selMode==="fixfirst"&&!trackOnly){it.verdict="fix_first";it.reason="Your choice: fix/clean first, add updated photos, then make the final listing. Fixed flaws come out of the copy."}
+  if(selMode==="asis"&&!trackOnly){it.verdict="sell";it.reason="Your choice: list as-is now, flaws disclosed in the copy."}
   items.unshift(it);await save(it)}
  staged=[];renderStaged();render();toast(groups.length+" item(s) added — verdict below ↓");
  document.querySelector("#items").scrollIntoView({behavior:"smooth"})}
@@ -396,8 +406,20 @@ function render(){
    <p class="small">${esc(it.reason||"")}</p>
    ${(it.options||[]).map(o=>`<div class="plat${o.platform===it.platform?" best":""}"><b>${o.platform===it.best?"★ ":""}${o.platform}</b> list ${money(o.list)} · keep ≈${money(o.keep)} after fees <span class="mut">${esc(o.speed||"")}</span><br><span class="small">${esc(o.why||"")}</span>
    <br><button class="btn small" data-act="useplat" data-p="${o.platform}">Use this one</button></div>`).join("")}
+   <h3>Your call</h3>
+   <div class="row">
+    <button class="btn small${it.mode==="asis"?" primary":""}" data-act="modeasis">List as-is now</button>
+    <button class="btn small${it.mode==="fixfirst"?" primary":""}" data-act="modefix">Fix first, then list</button>
+   </div>
+   ${(it.flawItems&&it.flawItems.length)?`<h3>Flaws you noted (private)</h3>
+   <p class="small mut">Tick a flaw once it's fixed — fixed flaws come OUT of the listing copy. Unticked flaws stay disclosed.</p>
+   ${it.flawItems.map((f,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-flawfix="${i}" ${f.fixed?"checked":""}><div>${esc(f.text)} <span class="mut small">${f.fixed?"· fixed ✓ (not in copy)":"· still present (disclosed)"}</span></div></div>`).join("")}`:""}
    <h3>🔧 Fix it up first</h3>
    ${(it.steps||[]).map((s,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-step="${i}" ${s.done?"checked":""}><div>${esc(s.s)} <span class="mut small">· ~${s.min} min · ${esc(s.lift)}</span></div></div>`).join("")}
+   <div class="row" style="margin:10px 0">
+    <button class="btn small" data-act="addphoto">＋ Add updated photos</button>
+    <button class="btn small primary" data-act="finallisting">✨ Make final listing (after fixes)</button>
+   </div>
    <h3>📸 Photos for the listing</h3><div class="chips">${(it.shots||[]).map((s,i)=>`<span class="chip${i<(it.photos||[]).length?" on":""}">${i<(it.photos||[]).length?"✓ ":"📷 "}${esc(s)}</span>`).join("")}</div>
    <h3>Your listing — copy &amp; paste</h3><b>${esc(it.title)}</b><p class="small" style="white-space:pre-wrap">${esc(it.desc)}</p>
    <h3>Get it seen (free)</h3><ul class="small">${(it.tips||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
@@ -429,6 +451,8 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
   if(f==="status"&&it.status==="listed"&&!it.listedAt)it.listedAt=Date.now();
   if(it.soldPrice>0)it.status="gone";await save(it);render()});
  el.querySelectorAll("[data-step]").forEach(c=>c.onchange=async()=>{it.steps[+c.dataset.step].done=c.checked;await save(it)});
+ el.querySelectorAll("[data-flawfix]").forEach(c=>c.onchange=async()=>{it.flawItems[+c.dataset.flawfix].fixed=c.checked;
+  const a=analyze(it);it.desc=a.desc;await save(it);render();toast(c.checked?"Marked fixed — out of the listing copy ✓":"Back to disclosed in the copy")});
  el.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const a=b.dataset.act;
   if(a==="del"){if(confirm("Delete this item and its photos?")){items=items.filter(i=>i.id!==it.id);await dbDel(it.id);render()}}
   if(a==="copytitle"){await navigator.clipboard.writeText(it.title);toast("Title copied")}
@@ -436,6 +460,13 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
   if(a==="useplat"){it.platform=b.dataset.p;await save(it);render();toast("Platform set to "+it.platform)}
   if(a==="addoffer"){const amt=+el.querySelector("[data-offeramt]").value;if(!amt)return toast("Enter the offer amount");
    it.offers.push({amount:amt,buyer:el.querySelector("[data-offerbuyer]").value,status:"pending",at:Date.now()});await save(it);render()}
+  if(a==="modeasis"){it.mode="asis";it.verdict="sell";it.status="ready";it.reason="Your choice: list as-is now, flaws disclosed in the copy.";await save(it);render();toast("Listing as-is — copy below is ready")}
+  if(a==="modefix"){it.mode="fixfirst";it.verdict="fix_first";it.status="fixing";it.reason="Your choice: fix/clean first, add updated photos, then make the final listing. Fixed flaws come out of the copy.";await save(it);render();toast("Fix-first plan below ↓")}
+  if(a==="finallisting"){const a=analyze(it);it.list=a.list;it.accept=a.accept;it.floor=a.floor;it.title=a.title;it.desc=a.desc;
+   it.options=a.options;it.best=a.best;it.tips=a.tips;it.verdict="sell";it.status="ready";it.mode="asis";
+   it.reason="Final listing made after fixes — only unfixed flaws are disclosed.";
+   if(it.flawItems&&it.flawItems.length&&it.flawItems.every(f=>f.fixed)&&it.condition==="Good")it.condition="Very good / like new";
+   await save(it);render();toast("Final listing ready — $"+it.list+" on "+it.platform+" ✓")}
   if(a==="addphoto"){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.multiple=true;
    inp.onchange=async()=>{for(const f of inp.files){const d=await compress(f);if(d)it.photos.push(d)}await save(it);render();toast("Photo added ✓")};inp.click()}
  })})}
@@ -450,7 +481,7 @@ $("#seedBtn").onclick=async()=>{
     offers:[{amount:25,buyer:"wenmed26",status:"pending",at:Date.now()}]}}];
  let added=0;
  for(const s of seeds){if(items.some(i=>i.brand===s.brand&&i.name===s.name))continue;
-  const{force,...d}=s,a=analyze(d);
+  const{force,...d}=s;d.flawItems=parseFlaws(d.flaws);const a=analyze(d);
   const it={id:uid(),created:Date.now(),...d,photos:[],verdict:a.verdict,reason:a.reason,options:a.options,best:a.best,
    platform:a.best,list:a.list,accept:a.accept,floor:a.floor,steps:a.steps,shots:a.shots,title:a.title,desc:a.desc,tips:a.tips,
    status:"ready",listedAt:null,views:0,favorites:0,offers:[],soldPrice:0,...force};
