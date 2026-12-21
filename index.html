@@ -44,6 +44,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 .plat{border:1px solid var(--line);border-radius:12px;padding:11px;margin:8px 0;background:#122019}
 .plat.best{border-color:var(--acc)}
 .step{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.step:last-child{border:0}
+.howto{margin-top:6px}.howto summary{font-size:14px}.howbody{background:#122019;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:6px;font-size:14px}.howbody ul,.howbody ol{margin:4px 0 10px;padding-left:20px}.howbody li{margin:4px 0}
 .notice{background:#243528;border:1px solid #3d6a58;border-radius:12px;padding:12px;margin:10px 0}
 .err{background:#3a1d19;border-color:#7a3a30}
 #camModal{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}
@@ -154,7 +155,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </details>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Sort It, Sell It v1.5 · Dec 21, 2026 (phone ↔ computer sync!)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v1.6 · Dec 21, 2026 (step-by-step fix plans!)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
@@ -208,6 +209,127 @@ function catKind(d){const c=(d.category||"").toLowerCase(),n=((d.name||"")+" "+(
  if(/kitchen|home|lamp|decor|dish|pot|pan/.test(n)||/home/.test(c))return"home";
  if(/top|dress|sweater|hoodie|jacket|coat|shirt|tee|tank|clothing/.test(n)||/tops|dresses|sweaters|jackets|clothing/.test(c))return"tops";
  return"other"}
+
+/* ---------- Detailed how-to fix plans: supplies + exact method ---------- */
+const HOWTO={
+peel:{supplies:["Flexible paint: black/color-matched leather paint (Angelus-type, ~$5) OR flexible fabric/acrylic paint you already own — must stay bendy, not crack","Small flat artist brush OR makeup sponge wedge","Small sharp scissors or nail clippers","Rubbing alcohol + cotton ball","Matte clear sealer (optional, ~$5)","Painter's tape (optional, to mask edges)"],
+ steps:["FIRST take a close-up photo of the peeling with a coin next to it — this is your before/disclosure photo.","Wipe the spot with a cotton ball barely damp with rubbing alcohol. Let it dry fully (5 min). This removes oils so paint sticks.","With small scissors, snip ONLY flakes that are already lifted. Never pull — pulling makes the hole bigger. If peeling is everywhere (bigger than a quarter total), stop: disclose and price as-is instead.","Shake/stir paint. Put a pea-size drop on a paper plate. Load just the tip of the brush or sponge edge — almost dry.","Dab (don't brush-stroke) a THIN layer over the spot, feathering past the edges so there's no hard line. Thin is everything: thick paint cracks and looks like a patch.","Wait 15–20 min until dry to touch. Repeat thin dab layers 2–4 times until color matches. Each layer must dry before the next.","Optional: one thin dab layer of matte sealer over the area. Let cure overnight (12–24h) before folding/wearing/photos.","Take an after close-up in the same light. In the listing say: 'small peeling spot cosmetically touched up — see close-up.' Honesty here prevents returns."],
+ wait:"15–20 min between coats · cure overnight before listing photos",
+ safety:"Work ventilated. NEVER iron, heat, sand, nail polish, or super glue on faux leather — heat melts it, polish/glue crack and shine. Test paint color on an inside/hidden spot first.",
+ done:"Spot blends at arm's length, no shiny patch, paint doesn't crack when you gently bend the material. Photo the after close-up."},
+insoles:{supplies:["Replacement insoles ~$3–6 (Dollar Tree/Walmart trim-to-fit foam or gel)","Old insole if you still have it (best template) — if missing, a piece of cardboard + pen","Scissors","Pen/marker","Tape measure"],
+ steps:["Pull out any old insole. If you have it: lay it flat on top of the new insole, line up the heel, trace around it with the pen.","No old insole? Push cardboard inside the shoe, press it flat into the toe, trace the inside shape, cut the cardboard out and test-fit it. Adjust until it slides in flat with no curling. Use that as your template.","Cut the new insole on your traced line. Cut slightly BIG first — you can trim more, you can't add back.","Slide it in heel-first, press flat, check toe room with your hand. Trim tiny slivers off the toe/sides until it lies flat with no bunching.","Do the second shoe using the first finished insole flipped over as the template, so both match.","In the listing say 'new replacement insoles' — buyers see it as a plus, not a flaw. Photo one shoe with insole half-pulled out to show it."],
+ wait:"None — ready immediately",
+ safety:"Trim-to-fit foam is fine; don't use thick gel insoles in snug shoes, they change the fit and buyers return them.",
+ done:"Insoles lie flat, no curl/bunch, both shoes match. Photo inside of shoe showing new insole."},
+shoe_clean:{supplies:["2 bowls warm water","Dish soap (a few drops) — or your homemade castile cleaner","Old toothbrush (soles/stitching)","Soft cloth or old t-shirt rag","Baking soda + a little water (paste for white soles/midsoles)","Magic eraser (optional, white midsoles ONLY)","Paper towels / newspaper to stuff shoes"],
+ steps:["Remove laces and insoles first. Wash laces separately: soak 15 min in warm water + drop of dish soap, rub, rinse, hang to dry. Frayed laces: replace (~$2) — fresh laces make shoes look newer instantly.","Bang soles together outside to knock off loose dirt. Dry-brush tread with the toothbrush.","Soles/midsoles: dip toothbrush in soapy water, scrub tread grooves and midsole edges in small circles. For white midsoles, make baking-soda paste (soda + drops of water), scrub, wipe with damp cloth. Magic eraser works on white rubber only — never on colored uppers.","Uppers by material — Mesh/knit: damp cloth + tiny soap, gentle circles, don't soak. Leather/faux leather: barely-damp cloth, wipe, dry right away. Suede: dry brush only, NO water (water spots suede). Canvas: toothbrush + soapy water is fine.","Scuffs on toe/heel: damp cloth first; on white rubber use baking-soda paste. Colored scuffs that won't lift = photograph and disclose, don't scrub through the material.","Wipe everything with a clean damp cloth to remove soap, stuff with paper towels to hold shape, air-dry away from heat 12–24h. Never put shoes in washer/dryer unless label says so — glue separates."],
+ wait:"Air-dry 12–24h stuffed with paper towels before photos",
+ safety:"Test any cleaner on a hidden inside spot first. No bleach on colors, no heat/direct sun drying (fades + cracks glue).",
+ done:"Soles look clean in a close-up, uppers even-colored, no soap residue. Photo soles + toe/heel after drying."},
+shoe_check:{supplies:["Good light (window or phone flashlight)","Coin (for flaw photos, shows size)","Your phone for notes/photos"],
+ steps:["Flex each shoe gently toe-to-heel: look for sole separating from upper at toe/heel edges. Separation = disclose or glue only if tiny.","Run thumb over tread: smooth/bald spots? Photograph soles straight-on — buyers zoom in.","Check toe box creases, heel drag (worn-down back corner), insoles present?, laces frayed?, inside heel lining holes.","Sniff inside each shoe. Any odor = do the baking-soda overnight step before listing.","Every flaw you find: close-up photo with coin beside it. Listing them honestly gets better offers than surprises."],
+ wait:"None",
+ safety:"Don't flex hard enough to crack old soles — gentle bend only.",
+ done:"You can name every flaw and have a photo of each. That's a listing buyers trust."},
+shoe_measure:{supplies:["Tape measure or ruler","Phone flashlight (read inside label)"],
+ steps:["Read size off the tongue/inside label and photo it — that's the size you list.","Insole length: pull insole out, measure heel-to-toe in inches. No insole? Measure inside along the footbed as best you can and say 'approx'.","Put both in the listing: 'Size 11 (label), insole measures ___ in.' Brand sizing varies, this prevents returns."],
+ wait:"None",safety:"None.",done:"Label photo readable + insole length in the description."},
+odor_shoes:{supplies:["Baking soda (about 1/4 cup per shoe)","Old socks or coffee filters (optional, to hold soda)","Sunny windowsill / fresh air"],
+ steps:["Make sure shoes are dry first — soda on damp shoes cakes.","Pour ~1/4 cup baking soda into each shoe (or fill an old sock, tie it, stuff it in — cleaner). Push it into the toe.","Leave overnight, 12–24h. Shake/vacuum soda out outside.","Sniff test. Still smells? Repeat once. Still smells after 2 rounds = disclose honestly and price down, or don't list.","Only say 'no odor' in the listing if it's actually gone."],
+ wait:"12–24h per round",safety:"Don't use scented sprays to cover smell — buyers smell spray + odor and return them.",
+ done:"Inside smells like nothing. Then list."},
+odor_cloth:{supplies:["Laundry detergent","White vinegar (1/2 cup, optional)","Hanger + fresh air / sunlight"],
+ steps:["Wash per label with regular detergent; add 1/2 cup white vinegar to the rinse for smoke/musty smells (vinegar smell rinses out).","Air-dry outside or by open window — sunlight + air kills odor better than dryer heat, which bakes it in.","Sniff when fully dry. Repeat wash once if needed.","Dry-clean-only items: hang outside 24h, then steam. Still smells = disclose."],
+ wait:"Dry fully (hours) before judging smell",safety:"Check label first — vinegar is safe for most fabrics but skip on silk/wool delicates.",
+ done:"No smell when dry and held close. Then list."},
+stain:{supplies:["Dish soap (grease/food) — your castile cleaner works too","Hydrogen peroxide 3% (whites only) OR color-safe stain remover","Baking soda (paste for many stains)","Old toothbrush / soft brush","White cloth or paper towels","Cold water — hot water sets most stains forever"],
+ steps:["Check the care label first. Test any cleaner on an inside seam/hidden spot, wait 5 min, check color didn't lift.","Grease/oil/food: dab dish soap straight on stain, rub gently with fingertip, wait 10 min, rinse cold from the BACK of fabric (pushes stain out, not deeper).","General/yellowed: baking-soda paste (soda + little water), spread on, wait 30 min, brush off, wash.","Whites only: dab hydrogen peroxide, wait 10 min, rinse. NEVER peroxide/bleach on colors.","Wash per label in cold/warm, then AIR-DRY and check in daylight. Dryer heat sets a stain that didn't come out — if it's still there, treat again before drying.","Stain remains after 2 tries? Photograph it with coin, disclose 'small stain, see photo', price accordingly. Honest stained items still sell."],
+ wait:"10–30 min per treatment · air-dry fully before judging",
+ safety:"Ventilate with peroxide. Never mix bleach with vinegar/ammonia cleaners. Cold water first, always.",
+ done:"Stain gone in daylight, or photographed + disclosed. Photo the area either way."},
+steam:{supplies:["Garment steamer if you have one — or shower steam, or spray bottle with water","Hanger","Wrinkle-release spray (optional)"],
+ steps:["Hang the item up. Steamer: hold 1–2 inches away, move slowly top to bottom, gentle tug on hem. Don't press steamer head flat on fabric.","No steamer: hang in bathroom during a hot shower 15 min, or mist lightly with spray bottle and smooth with hands.","Faux leather / vinyl: hang 24h only. NEVER iron or steam-heat it directly — it melts/shines. Wrinkles relax on their own.","Let it hang dry 10 min before photos so it doesn't look damp."],
+ wait:"10 min dry · 24h hang for faux leather",
+ safety:"Steam burns — keep hands out of the steam path. Test heat on hidden spot for delicate fabrics.",
+ done:"Smooth in photos, no crease shadows across the front."},
+thread:{supplies:["Small scissors or nail clippers","Needle + matching thread (only if a seam is actually opening)"],
+ steps:["Loose thread ends: snip close to fabric. Don't pull — pulling unravels stitching.","Snag loop sticking out: push it through to the inside with a needle tip instead of cutting (cutting a snag can make a hole).","Hem/seam actually coming undone: thread needle, knot end, small stitches along the original stitch line, knot inside. 5–10 stitches is usually enough.","Photo the repaired spot close-up."],
+ wait:"None",safety:"Sharp tools away from fabric you don't want cut — snip thread only.",
+ done:"No dangling threads, seams closed. Looks cared-for in close-ups."},
+hole_button:{supplies:["Needle + thread matching the item","Replacement button (check inside seam — many clothes have a spare sewn in)","Small scissors","Iron-on patch (optional, inside of jeans/pants holes)"],
+ steps:["Missing button: find spare inside the garment first. Thread needle double, knot. Push up through fabric + button hole, down opposite hole, repeat 4–5 times. Leave a tiny thread 'stem' under button so it can button without pulling. Knot inside, snip.","Small hole in knit/sweater: needle + matching thread, weave across the hole in a tiny grid (like darning) — or disclose with photo if it's visible; buyers accept disclosed holes on brand items.","Jeans/pants hole: iron-on patch on the INSIDE, iron per patch directions (cotton setting), then photo outside. Say 'patched inside' in listing.","Always disclose repairs in copy + close-up photo. A fixed-and-disclosed flaw sells; a hidden one returns."],
+ wait:"Patch: let cool fully before folding",
+ safety:"Iron away from faux leather/vinyl prints. Needle safety — park it in fabric, not couch.",
+ done:"Button secure / hole closed, repair photographed and disclosed."},
+scuff:{supplies:["Damp soft cloth","Baking soda paste (white rubber/leather)","Magic eraser (white soles/midsoles only)","Matching shoe cream or acrylic paint (colored leather scuffs, optional)"],
+ steps:["Start gentle: damp cloth rub. Half of scuffs are just dirt sitting on top.","White rubber: baking-soda paste + toothbrush, or magic eraser lightly. Wipe clean.","Colored leather/faux: tiny dab of matching cream/paint on cotton swab, dab only the scuff, feather edges, dry 20 min.","Won't lift without damaging material? Stop, photograph with coin, disclose. Scrubbing through finish makes it worse and unsellable."],
+ wait:"20 min if paint/cream used",
+ safety:"Magic eraser is abrasive — never on colored uppers, suede, or shiny finishes.",
+ done:"Scuff gone or honestly photographed. No new damage from cleaning."},
+depill:{supplies:["Fabric shaver (~$8–12, worth it if you sell sweaters often) OR disposable razor","Lint roller / tape","Flat surface — table or ironing board"],
+ steps:["Lay item flat, pull fabric taut with one hand. Shaver/razor: light strokes in one direction, barely pressing. Let the blade skim pills off — pressing cuts fabric.","Work in sections: underarms, sides, front — wherever pills gather. Empty shaver often.","Lint-roll after to pick up fuzz. Photo the cleaned area close-up — depilled sweaters look a size newer."],
+ wait:"None",safety:"Razor on knit: go slow, taut fabric, light touch — easy to nick a hole. Test on inside hem first.",
+ done:"Surface smooth, no fuzz balls in close-up photo."},
+tops_check:{supplies:["Good light","Phone for flaw photos + coin"],
+ steps:["Zip every zipper up and down. Button every button. Tug seams gently at armpits/shoulders.","Check collar/cuffs for wear, underarms for stains/pilling, front for spots in daylight.","Hold thin fabric up to light — tiny holes show up that way.","Photo every flaw with coin. Note size/brand from label photo."],
+ wait:"None",safety:"None.",done:"Every flaw found + photographed before listing."},
+tops_measure:{supplies:["Soft tape measure (or string + ruler)","Flat table"],
+ steps:["Lay flat, smooth wrinkles, don't stretch. Pit-to-pit: straight across chest under armpits, seam to seam.","Length: top of shoulder beside neck, straight down to hem.","Write both in listing: 'Pit to pit ___ in, length ___ in.' Buyers compare to a shirt they own — this is the #1 return preventer."],
+ wait:"None",safety:"None.",done:"Both numbers in description."},
+bottoms_check:{supplies:["Good light","Phone + coin for flaw photos"],
+ steps:["Zip/button works? Check inner thighs (rub wear), hems (fray/drag), pockets (holes), knees/seat thinning held to light.","Check elastic waistbands still stretch back.","Photo flaws with coin; label photo for size/brand."],
+ wait:"None",safety:"None.",done:"Flaws found + photographed."},
+bottoms_measure:{supplies:["Soft tape measure","Flat table"],
+ steps:["Waist: lay flat, measure across top waistband, DOUBLE it (14 in flat = 28 in waist).","Inseam: crotch seam down inner leg to hem. Rise: front waistband top down to crotch seam.","All three numbers in listing. Jeans especially — size tags lie, measurements don't."],
+ wait:"None",safety:"None.",done:"Waist/inseam/rise in description."},
+bag_clean:{supplies:["Soft cloths (2)","Mild soap / castile cleaner, diluted","Old toothbrush (hardware/zipper teeth)","Lint roller or handheld vacuum (inside)","Paper towels to stuff bag for shape"],
+ steps:["Empty EVERY pocket — check for crumbs, pens, personal stuff. Shake upside down over trash.","Inside: lint-roll or vacuum. Wipe lining with barely-damp soapy cloth; don't soak lining.","Outside by material — Faux/genuine leather: damp cloth wipe, dry immediately. Canvas/fabric: toothbrush + soapy water, gentle. Suede: dry brush only.","Zipper sticky? Rub candle wax or bar soap lightly along teeth, zip slowly back/forth. Hardware dull? Dry cloth buff; no harsh polish near fabric.","Check corners (wear shows there first), strap stitching, lining tears. Photo flaws with coin.","Stuff with paper towels to hold shape for photos; air-dry 12h if damp."],
+ wait:"Air-dry up to 12h if lining damp",
+ safety:"Test cleaner inside pocket first. Never soak leather/faux leather — cracks and peels.",
+ done:"Clean inside/out, zipper smooth, corners photographed honestly."},
+bag_measure:{supplies:["Tape measure"],
+ steps:["Width: widest point side to side. Height: bottom to top (not counting handles). Depth: front to back at base.","Strap drop: top of strap/handle down to top of bag — tells buyer if it fits on shoulder.","All numbers in listing + photo with tape if it's a brand bag."],
+ wait:"None",safety:"None.",done:"W×H×D + strap drop in description."},
+elec_test:{supplies:["Charger/cable that fits (note if not included)","Microfiber cloth","Cotton swab + rubbing alcohol (ports/buttons)"],
+ steps:["Charge 15–30 min, power on. Test screen, buttons, speakers, ports, Wi-Fi/Bluetooth if relevant. Note battery behavior honestly ('holds charge ~X hours' only if you know).","Sign OUT of all accounts, remove SIM/memory cards, factory reset (Settings → Reset). This protects you and buyers won't buy a locked device.","Wipe screen/body with microfiber. Cotton swab + tiny alcohol for gunky ports/buttons — damp, not dripping.","Photo it powered ON showing screen works, plus model label. State exactly what's included: device only / +charger / +cable."],
+ wait:"Charge/test 30 min",safety:"Swollen battery = do NOT sell/ship. Recycle it. Never ship lithium batteries loose/damaged.",
+ done:"Works, reset, signed out, inclusion list exact."},
+elec_model:{supplies:["Phone flashlight (read tiny label)","Tape measure if bulky"],
+ steps:["Model number from back label or Settings → About. Photo the label.","Storage size / specs if shown in settings — buyers search by these.","Dimensions + weight if shipping cost matters."],
+ wait:"None",safety:"Don't photo serial numbers/IMEI publicly — model number only.",
+ done:"Exact model in title/description."},
+furn_fix:{supplies:["Damp cloth + mild soap","Screwdriver / Allen keys (tighten hardware)","Wood filler or matching marker/crayon (small scratches, optional)","Felt pads (optional)"],
+ steps:["Wipe all surfaces, inside drawers too. Dry after.","Tighten every screw/bolt/handle — wobble kills furniture sales. Open/close drawers and doors; note sticking.","Small scratches: rub matching wood marker/crayon, wipe excess. Deep damage/stains: photograph, disclose, price for it.","Check stability: push gently side to side. Note wobbles honestly.","Photo front, side, back, drawers open, flaw close-ups in daylight."],
+ wait:"Dry fully before photos",safety:"Heavy pieces: get help moving, don't drag (legs snap). Ventilate if using fillers.",
+ done:"Clean, tight, honest photos. Ready for local pickup listing."},
+furn_measure:{supplies:["Tape measure","Helper for big pieces (optional)"],
+ steps:["Length × width × height at widest/tallest points. Doorway check: will it fit through a standard door? Note if legs come off.","In listing: measurements + pickup details (ground floor/stairs, help needed, truck/SUV needed).","Local pickup only unless it's small — shipping furniture eats all profit."],
+ wait:"None",safety:"Measure twice — wrong dimensions = buyer shows up, can't fit it, walks away.",
+ done:"Dimensions + pickup plan in listing."},
+intim_check:{supplies:["Good light","Phone + coin"],
+ steps:["Stretch straps/elastic gently — does it spring back or stay stretched? Check hooks/eyes all present, underwire not poking through.","Padding smooth or lumpy? Pilling, stains, stretched band?","Photo front/back/label. Disclose wear honestly — intimates buyers are picky, returns are common."],
+ wait:"None",safety:"Hygiene: only list clean items; say how washed if asked.",
+ done:"Elastic/hooks/wire checked, flaws photographed."},
+intim_size:{supplies:["Phone flashlight for label"],
+ steps:["Size from label: band + cup for bras (e.g. 36D), letter size for others. Photo label.","Brand from label in title — searched bra brands sell."],
+ wait:"None",safety:"None.",done:"Exact label size in listing."},
+generic_clean:{supplies:["Damp cloth + mild soap","Old toothbrush (crevices)","Batteries if it takes them (test)"],
+ steps:["Wipe/clean all surfaces; toothbrush for crevices. Dry fully.","Test every function/button/part. Count pieces — missing parts disclosed + photographed.","Check corners/edges for chips/cracks in good light. Photo flaws with coin."],
+ wait:"Dry fully before photos",safety:"Unplug electronics before damp cleaning. Test cleaner on hidden spot.",
+ done:"Clean, tested, complete-or-disclosed."},
+generic_measure:{supplies:["Tape measure"],
+ steps:["Length × width × height at widest points.","Weight if shipping could be pricey — kitchen scale works.","Numbers in listing prevent 'smaller than expected' returns."],
+ wait:"None",safety:"None.",done:"Dimensions in description."}
+};
+function howHtml(s){if(!s.how)return"";const w=s.how;
+ return `<details class="howto"><summary>🛠️ How to do it — supplies + steps</summary>
+ <div class="howbody"><b>Supplies:</b><ul>${w.supplies.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+ <b>Steps:</b><ol>${w.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+ <p class="small"><b>Time:</b> ~${s.min} min hands-on · <b>Wait/dry:</b> ${esc(w.wait)}</p>
+ <p class="small"><b>⚠ Watch out:</b> ${esc(w.safety)}</p>
+ <p class="small"><b>Done when:</b> ${esc(w.done)}</p></div></details>`}
+
 function analyze(d){
  const tier=brandTier(d.brand), base=CATS[d.category]||10, cond=CONDS[d.condition]||.6;
  let val=base*cond*(tier==="searched"?2.2:tier==="mid"?1.15:tier==="basic"?.72:.85);
@@ -250,39 +372,42 @@ function analyze(d){
    return{...o,list,keep:Math.round(keep*100)/100}});
  // fix steps
  const steps=[];
- const step=(s,min,lift)=>steps.push({s,min,lift,done:false});
- if(/peel/.test(origFlaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling");
- if(/stain|dirty/.test(origFlaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns");
- if((/wrinkle|crease/.test(origFlaws)&&!/shoes/i.test(d.category))||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
- if(/snag|thread/.test(origFlaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse");
+ const step=(s,min,lift,key)=>steps.push({s,min,lift,done:false,how:key?HOWTO[key]:null});
  const kind=catKind(d);
- if(/odor|smell/.test(origFlaws))step(kind==="shoes"?"Air out, sprinkle baking soda inside overnight, shake out; only list when smell is gone, and say so honestly.":"Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
+ if(/peel/.test(origFlaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling","peel");
+ if(/insole/.test(origFlaws))step("Insoles missing: either drop in a cheap replacement pair (~$5) and say so, or keep disclosing they're missing like you did — buyers hate surprises.",10,"+$3–8 and fewer returns","insoles");
+ if(/stain|dirty/.test(origFlaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns","stain");
+ if(/scuff/.test(origFlaws))step("Clean up scuffs gently — start with damp cloth, escalate only if needed. Photograph what remains.",10,"+$2–6 in photos","scuff");
+ if(/hole|button|missing button|torn|rip/.test(origFlaws))step("Repair hole / replace missing button, then photograph + disclose the repair.",15,"+$3–8, prevents returns","hole_button");
+ if(/odor|smell/.test(origFlaws))step(kind==="shoes"?"Air out, sprinkle baking soda inside overnight, shake out; only list when smell is gone, and say so honestly.":"Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews",kind==="shoes"?"odor_shoes":"odor_cloth");
+ if(/pill|fuzz/.test(origFlaws)||/sweater/.test((d.category||"").toLowerCase()))step("Depill / defuzz the surface so it looks newer in close-ups.",10,"+$2–5 in photos","depill");
+ if(/snag|thread/.test(origFlaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse","thread");
+ if((/wrinkle|crease/.test(origFlaws)&&!/shoes/i.test(d.category))||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos","steam");
  if(kind==="shoes"){
-  if(/insole/.test(origFlaws))step("Insoles missing: either drop in a cheap replacement pair (~$5) and say so, or keep disclosing they're missing like you did — buyers hate surprises.",10,"+$3–8 and fewer returns");
-  step("Wipe uppers, scrub soles/tread, clean toe + heel scuffs; check laces (wash or replace if frayed).",15,"+$3–7 in photos");
-  step("Check soles/tread wear, toe + heel wear, insoles present?, laces, odor, and sole separation (flex each shoe gently). Note every flaw you find.",5,"Avoids not-as-described returns");
-  step("Confirm size from the inside label; add insole length in inches if you can measure it (shoe sizes vary by brand).",5,"Fewer questions, faster sale");
+  step("Wipe uppers, scrub soles/tread, clean toe + heel scuffs; check laces (wash or replace if frayed).",15,"+$3–7 in photos","shoe_clean");
+  step("Check soles/tread wear, toe + heel wear, insoles present?, laces, odor, and sole separation (flex each shoe gently). Note every flaw you find.",5,"Avoids not-as-described returns","shoe_check");
+  step("Confirm size from the inside label; add insole length in inches if you can measure it (shoe sizes vary by brand).",5,"Fewer questions, faster sale","shoe_measure");
  }else if(kind==="bottoms"){
-  step("Check zipper/button, seams, pockets, hems, and inner thighs for wear; note every flaw you find.",5,"Avoids not-as-described returns");
-  step("Measure flat: waist (doubled), inseam, and rise; add to listing.",5,"Fewer questions, faster sale");
+  step("Check zipper/button, seams, pockets, hems, and inner thighs for wear; note every flaw you find.",5,"Avoids not-as-described returns","bottoms_check");
+  step("Measure flat: waist (doubled), inseam, and rise; add to listing.",5,"Fewer questions, faster sale","bottoms_measure");
  }else if(kind==="tops"){
-  step("Check zips, buttons, seams, pockets, cuffs and collar; note every flaw you find.",5,"Avoids not-as-described returns");
-  step("Measure flat: pit-to-pit + length (shoulder to hem); add to listing.",5,"Fewer questions, faster sale");
+  step("Check zips, buttons, seams, pockets, cuffs and collar; note every flaw you find.",5,"Avoids not-as-described returns","tops_check");
+  step("Measure flat: pit-to-pit + length (shoulder to hem); add to listing.",5,"Fewer questions, faster sale","tops_measure");
  }else if(kind==="bags"){
-  step("Empty every pocket, wipe inside and out; check corners, straps/handles, zipper, lining and hardware. Note every flaw you find.",10,"Avoids not-as-described returns");
-  step("Measure width × height × depth and strap drop; add to listing.",5,"Fewer questions, faster sale");
+  step("Empty every pocket, wipe inside and out; check corners, straps/handles, zipper, lining and hardware. Note every flaw you find.",10,"Avoids not-as-described returns","bag_clean");
+  step("Measure width × height × depth and strap drop; add to listing.",5,"Fewer questions, faster sale","bag_measure");
  }else if(kind==="electronics"){
-  step("Test that it powers on and works; check screen, buttons, ports and battery. Factory-reset / sign out of your accounts before listing.",15,"Working + reset = real money; avoids returns");
-  step("Note exact model number and whether charger/cables are included; add dimensions if it's bulky.",5,"Fewer questions, faster sale");
+  step("Test that it powers on and works; check screen, buttons, ports and battery. Factory-reset / sign out of your accounts before listing.",15,"Working + reset = real money; avoids returns","elec_test");
+  step("Note exact model number and whether charger/cables are included; add dimensions if it's bulky.",5,"Fewer questions, faster sale","elec_model");
  }else if(kind==="furniture"){
-  step("Wipe down, tighten loose screws/handles, check drawers/doors open smooth; note scratches, stains and wobbles.",20,"+$5–20 and fewer lowballs");
-  step("Measure length × width × height and note pickup details (stairs? help needed?); add to listing.",5,"Fewer questions, faster sale");
+  step("Wipe down, tighten loose screws/handles, check drawers/doors open smooth; note scratches, stains and wobbles.",20,"+$5–20 and fewer lowballs","furn_fix");
+  step("Measure length × width × height and note pickup details (stairs? help needed?); add to listing.",5,"Fewer questions, faster sale","furn_measure");
  }else if(kind==="intimates"){
-  step("Check straps, hooks/eyes, underwire and padding; note any pilling, stretched elastic or flaws.",5,"Avoids not-as-described returns");
-  step("Confirm size from the label (band + cup for bras); add to listing.",3,"Fewer questions, faster sale");
+  step("Check straps, hooks/eyes, underwire and padding; note any pilling, stretched elastic or flaws.",5,"Avoids not-as-described returns","intim_check");
+  step("Confirm size from the label (band + cup for bras); add to listing.",3,"Fewer questions, faster sale","intim_size");
  }else{
-  step("Clean it, test that it works / all parts are there, and check corners and edges for damage. Note every flaw you find.",10,"Avoids not-as-described returns");
-  step("Measure it (length × width × height) and add dimensions to the listing.",5,"Fewer questions, faster sale");
+  step("Clean it, test that it works / all parts are there, and check corners and edges for damage. Note every flaw you find.",10,"Avoids not-as-described returns","generic_clean");
+  step("Measure it (length × width × height) and add dimensions to the listing.",5,"Fewer questions, faster sale","generic_measure");
  }
  const shots=kind==="shoes"?["Both shoes together, front","Side profile of one shoe","Soles / tread","Size label inside","Toe + heel close-ups"]
   :kind==="bottoms"?["Front, flat on plain background","Back","Brand + size label (real photo, readable)","Waistband + full leg","Back pockets / ankle detail"]
@@ -447,7 +572,7 @@ function render(keepPlace=true){
    <p class="small mut">Tick a flaw once it's fixed — fixed flaws come OUT of the listing copy. Unticked flaws stay disclosed.</p>
    ${it.flawItems.map((f,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-flawfix="${i}" ${f.fixed?"checked":""}><div>${esc(f.text)} <span class="mut small" data-flawstatus="${i}">${f.fixed?"· fixed ✓ (not in copy)":"· still present (disclosed)"}</span></div></div>`).join("")}`:""}
    <h3>🔧 Fix it up first</h3>
-   ${(it.steps||[]).map((s,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-step="${i}" ${s.done?"checked":""}><div>${esc(s.s)} <span class="mut small">· ~${s.min} min · ${esc(s.lift)}</span></div></div>`).join("")}
+   ${(it.steps||[]).map((s,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-step="${i}" ${s.done?"checked":""}><div style="flex:1">${esc(s.s)} <span class="mut small">· ~${s.min} min · ${esc(s.lift)}</span>${howHtml(s)}</div></div>`).join("")}
    <div class="row" style="margin:10px 0">
     <button class="btn small" data-act="addphoto">＋ Add updated photos</button>
     <button class="btn small primary" data-act="finallisting">✨ Make final listing (after fixes)</button>
@@ -575,7 +700,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v1.5";
+const APP_VERSION="v1.6";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
