@@ -159,7 +159,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </details>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Sort It, Sell It v1.7 · Dec 21, 2026 (ask both AIs + edit items!)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v1.8 · Dec 21, 2026 (ask-both button fix!)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
@@ -737,9 +737,12 @@ function showAi(){const c=aiCfg(),name=c.provider==="gemini"?"Gemini":"Groq";
  $("#aiKey").placeholder="Paste "+name+" key — stored locally only"}
 let _aiShown=localStorage.getItem("aiProvider")==="gemini"?"gemini":"groq";
 $("#aiProvider").onchange=()=>{/* stash what's on screen under ITS provider first, then show the other provider's own saved key/model */
- localStorage.setItem(_aiShown+"Key",$("#aiKey").value.trim());
- localStorage.setItem(_aiShown+"Model",$("#aiModel").value.trim());
- _aiShown=$("#aiProvider").value;localStorage.setItem("aiProvider",_aiShown);/* ---------- Ask BOTH AIs + compare + choose ---------- */
+ const _k=$("#aiKey").value.trim(),_m=$("#aiModel").value.trim();
+ if(_k||!localStorage.getItem(_aiShown+"Key"))localStorage.setItem(_aiShown+"Key",_k);
+ if(_m||!localStorage.getItem(_aiShown+"Model"))localStorage.setItem(_aiShown+"Model",_m);
+ _aiShown=$("#aiProvider").value;localStorage.setItem("aiProvider",_aiShown);showAi();
+ toast((_aiShown==="gemini"?"Gemini":"Groq")+" settings shown — the other key is untouched")};
+/* ---------- Ask BOTH AIs + compare + choose ---------- */
 function providerCfg(p){migrateAi();let model=localStorage.getItem(p+"Model")||"";
  if(DEAD_MODELS[p].test(model)){model=AI_MODELS[p];localStorage.setItem(p+"Model",model)}
  return{provider:p,key:localStorage.getItem(p+"Key")||"",model:model||AI_MODELS[p]}}
@@ -752,20 +755,27 @@ function plainAiError(p,e){const m=String(e&&e.message||e);
  return p+" said: "+m}
 async function askProvider(p,photos){const c=providerCfg(p),name=p==="groq"?"Groq":"Gemini";
  if(!c.key)throw new Error("NOKEY");
+ photos=validPhotos(photos);if(!photos.length)throw new Error("No usable photo found on this item — add a photo and retry this side.");
+ const ctl=("AbortController" in window)?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),60000):null;
  let text="";
  try{
   if(p==="groq"){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
-    headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},
+    headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,
     body:JSON.stringify({model:c.model,messages:[{role:"user",content:[{type:"text",text:AI_PROMPT},
      ...photos.slice(0,4).map(u=>({type:"image_url",image_url:{url:u}}))]}]})});
    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
    text=j.choices[0].message.content}
   else{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(c.model)+":generateContent?key="+encodeURIComponent(c.key),
-    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT},
-     ...photos.slice(0,4).map(u=>({inline_data:{mime_type:"image/jpeg",data:u.split(",")[1]||""}}))]}]})});
+    {method:"POST",headers:{"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT},
+     ...photos.slice(0,4).map(u=>({inline_data:{mime_type:(u.match(/^data:([^;]+);/)||[])[1]||"image/jpeg",data:u.split(",")[1]||""}}))]}]})});
    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
    text=j.candidates[0].content.parts.map(x=>x.text||"").join("")}
- }catch(e){if(e.message==="NOKEY")throw e;throw new Error(plainAiError(name,e))}
+ }catch(e){if(timer)clearTimeout(timer);
+  if(e.message==="NOKEY")throw e;
+  if(e.name==="AbortError")throw new Error(name+" took too long to answer (over a minute) — check connection and retry this side.");
+  throw new Error(plainAiError(name,e))}
+ if(timer)clearTimeout(timer);
  let d;try{d=JSON.parse(text.match(/\{[\s\S]*\}/)[0])}catch(_){throw new Error(name+" answered but not in a usable format — retry this side.")}
  return buildPlan(p,d)}
 function buildPlan(p,d){const name=p==="groq"?"Groq":"Gemini";
@@ -789,7 +799,7 @@ function buildPlan(p,d){const name=p==="groq"?"Groq":"Gemini";
 const cmpState={}; /* key: "add" | itemId -> {groq:{st,plan,err},gemini:{...}} */
 function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini";
  if(st.st==="loading")return `<div class="cmpCard"><h3>${name}</h3><p class="mut">Asking ${name}… ⏳</p></div>`;
- if(st.st==="nokey")return `<div class="cmpCard"><h3>${name}</h3><p>No ${name} key saved yet — add it in <b>Settings</b> below (free), then ask again. The other AI still works.</p></div>`;
+ if(st.st==="nokey")return `<div class="cmpCard"><h3>${name}</h3><p>No ${name} key saved <b>on this device</b> yet. AI keys never sync between phone and computer (for safety) — if you added it on your phone, add the same ${name} key here too: scroll to <b>Settings</b> below, pick ${name}, paste key, <b>Save AI settings</b>, then tap Ask both AIs again.</p></div>`;
  if(st.st==="err")return `<div class="cmpCard"><h3>${name}</h3><p class="small">${esc(st.err)}</p>
   <button class="btn small" data-cmp="retry" data-key="${key}" data-p="${p}">↻ Retry ${name}</button></div>`;
  const pl=st.plan,f=pl.fields;
@@ -802,8 +812,9 @@ function cmpCard(key,p){const st=cmpState[key][p],name=p==="groq"?"Groq":"Gemini
  <p class="small"><b>Fix plan:</b></p><ul class="small">${pl.steps.slice(0,5).map(s=>`<li>${esc(s.s)}</li>`).join("")}</ul>
  <p class="small mut">${esc(pl.reason)}</p>
  <button class="btn small primary" data-cmp="use" data-key="${key}" data-p="${p}">✓ Use ${name}'s plan</button></div>`}
-function renderCompare(key){const box=key==="add"?$("#compareArea"):
-  document.querySelector(`.item[data-id="${key}"] [data-compare]`);if(!box)return;
+function cmpBox(key){return key==="add"?$("#compareArea"):
+  document.querySelector(`.item[data-id="${key}"] [data-compare]`)}
+function renderCompare(key){const box=cmpBox(key);if(!box||!cmpState[key])return;
  const both=["groq","gemini"].every(p=>cmpState[key][p].st==="ok");
  const sel=(id,label)=>`<div><label>${label}</label><select data-mix="${id}">
    <option value="groq">Groq's</option><option value="gemini">Gemini's</option>
@@ -815,17 +826,33 @@ function renderCompare(key){const box=key==="add"?$("#compareArea"):
   ${sel("prices","Prices")}${sel("fix","Fix-up plan")}${sel("title","Title + description")}</div>
   <button class="btn small warn" data-cmp="mix" data-key="${key}" style="margin-top:10px">🧩 Use my mix</button>`:""}
  <button class="btn small" data-cmp="close" data-key="${key}" style="margin-top:10px">Close comparison</button></div>`;
- box.scrollIntoView({behavior:"smooth",block:"nearest"})}
-async function runSide(key,p){const photos=key==="add"?staged.slice():
-  (items.find(i=>i.id===key)||{}).photos||[];
+ try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+async function runSide(key,p){const photos=validPhotos(key==="add"?staged.slice():
+  (items.find(i=>i.id===key)||{}).photos||[]);
+ if(!cmpState[key])cmpState[key]={groq:{st:"loading"},gemini:{st:"loading"}};
  cmpState[key][p]={st:"loading"};renderCompare(key);
  try{cmpState[key][p]={st:"ok",plan:await askProvider(p,photos)}}
  catch(e){cmpState[key][p]=e.message==="NOKEY"?{st:"nokey"}:{st:"err",err:e.message}}
  renderCompare(key)}
-function askBoth(key){const photos=key==="add"?staged:(items.find(i=>i.id===key)||{}).photos||[];
- if(!photos.length)return toast("Add a photo first — the AIs need to see it");
- cmpState[key]={groq:{st:"loading"},gemini:{st:"loading"}};renderCompare(key);
- runSide(key,"groq");runSide(key,"gemini")}
+function validPhotos(a){return (Array.isArray(a)?a:[]).filter(u=>typeof u==="string"&&u.startsWith("data:image/")&&u.includes(","))}
+function askBoth(key){try{
+ const photos=validPhotos(key==="add"?staged:(items.find(i=>i.id===key)||{}).photos||[]);
+ const box=cmpBox(key);
+ if(!photos.length){toast("Add a photo first — the AIs need to see it 📸");
+  if(box){box.innerHTML=`<div class="notice"><b>🤖🤖 Ask both AIs</b><p class="small">No photo on this ${key==="add"?"yet — add photos above first":"item yet — tap ＋ Add photo on it first"}, then tap Ask both AIs again. The AIs can only judge what they can see.</p>
+   <button class="btn small" data-cmp="close" data-key="${key}">Close</button></div>`;
+   try{box.scrollIntoView({behavior:"smooth",block:"center"})}catch(_){}}
+  return}
+ /* keys live per-device and never sync — check up front so a keyless device gets an instant, plain card */
+ const has={groq:!!providerCfg("groq").key,gemini:!!providerCfg("gemini").key};
+ cmpState[key]={groq:{st:has.groq?"loading":"nokey"},gemini:{st:has.gemini?"loading":"nokey"}};
+ renderCompare(key);
+ if(!has.groq&&!has.gemini){toast("No AI keys on this device yet — see the cards below ↓");return}
+ toast("Asking "+[has.groq?"Groq":null,has.gemini?"Gemini":null].filter(Boolean).join(" + ")+"… ⏳");
+ if(has.groq)runSide(key,"groq");
+ if(has.gemini)runSide(key,"gemini");
+ }catch(e){console.error("askBoth",e);toast("Ask both AIs hit a snag: "+(e&&e.message||e));
+  const box=cmpBox(key);if(box)box.innerHTML=`<div class="notice err"><b>🤖🤖 Ask both AIs</b><p class="small">Something went wrong starting the AIs: ${esc(e&&e.message||e)}. Close and reopen the app, then try again — your items and photos are safe.</p></div>`}}
 $("#bothBtn").onclick=()=>askBoth("add");
 function applyPlan(key,plan){ /* plan: merged plan object */
  if(key==="add"){const f=plan.fields;
@@ -875,8 +902,6 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-cmp]");if(
   if(idP&&tP){const a=analyze({...base.fields,flawItems:parseFlaws(base.fields.flaws)});
    base.desc=a.desc;base.options=a.options;base.shots=a.shots;base.tips=a.tips;base.best=a.best}
   applyPlan(key,base)}});
-showAi();
- toast((_aiShown==="gemini"?"Gemini":"Groq")+" settings shown — the other key is untouched")};
 $("#saveAi").onclick=()=>{const prov=$("#aiProvider").value;_aiShown=prov;
  localStorage.setItem("aiProvider",prov);
  localStorage.setItem(prov+"Key",$("#aiKey").value.trim());
@@ -906,7 +931,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v1.7";
+const APP_VERSION="v1.8";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
