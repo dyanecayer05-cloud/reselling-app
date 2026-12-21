@@ -418,7 +418,7 @@ function render(keepPlace=true){
    </div>
    ${(it.flawItems&&it.flawItems.length)?`<h3>Flaws you noted (private)</h3>
    <p class="small mut">Tick a flaw once it's fixed — fixed flaws come OUT of the listing copy. Unticked flaws stay disclosed.</p>
-   ${it.flawItems.map((f,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-flawfix="${i}" ${f.fixed?"checked":""}><div>${esc(f.text)} <span class="mut small">${f.fixed?"· fixed ✓ (not in copy)":"· still present (disclosed)"}</span></div></div>`).join("")}`:""}
+   ${it.flawItems.map((f,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-flawfix="${i}" ${f.fixed?"checked":""}><div>${esc(f.text)} <span class="mut small" data-flawstatus="${i}">${f.fixed?"· fixed ✓ (not in copy)":"· still present (disclosed)"}</span></div></div>`).join("")}`:""}
    <h3>🔧 Fix it up first</h3>
    ${(it.steps||[]).map((s,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-step="${i}" ${s.done?"checked":""}><div>${esc(s.s)} <span class="mut small">· ~${s.min} min · ${esc(s.lift)}</span></div></div>`).join("")}
    <div class="row" style="margin:10px 0">
@@ -426,7 +426,7 @@ function render(keepPlace=true){
     <button class="btn small primary" data-act="finallisting">✨ Make final listing (after fixes)</button>
    </div>
    <h3>📸 Photos for the listing</h3><div class="chips">${(it.shots||[]).map((s,i)=>`<span class="chip${i<(it.photos||[]).length?" on":""}">${i<(it.photos||[]).length?"✓ ":"📷 "}${esc(s)}</span>`).join("")}</div>
-   <h3>Your listing — copy &amp; paste</h3><b>${esc(it.title)}</b><p class="small" style="white-space:pre-wrap">${esc(it.desc)}</p>
+   <h3>Your listing — copy &amp; paste</h3><b>${esc(it.title)}</b><p class="small" style="white-space:pre-wrap" data-desc>${esc(it.desc)}</p>
    <h3>Get it seen (free)</h3><ul class="small">${(it.tips||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
   </details>
   <details data-sec="track" ${openSections.has(it.id+":track")?"open":""}><summary>Track it — status, interest &amp; offers</summary>
@@ -464,7 +464,12 @@ function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id
   if(it.soldPrice>0)it.status="gone";await save(it);render()});
  el.querySelectorAll("[data-step]").forEach(c=>c.onchange=async()=>{it.steps[+c.dataset.step].done=c.checked;await save(it)});
  el.querySelectorAll("[data-flawfix]").forEach(c=>c.onchange=async()=>{it.flawItems[+c.dataset.flawfix].fixed=c.checked;
-  const a=analyze(it);it.desc=a.desc;await save(it);render();toast(c.checked?"Marked fixed — out of the listing copy ✓":"Back to disclosed in the copy")});
+  const a=analyze(it);it.desc=a.desc;await save(it);
+  /* targeted DOM update only — NO rerender, so scroll/place cannot jump */
+  const st=el.querySelector(`[data-flawstatus="${c.dataset.flawfix}"]`);
+  if(st)st.textContent=c.checked?"· fixed ✓ (not in copy)":"· still present (disclosed)";
+  const dp=el.querySelector("[data-desc]");if(dp)dp.textContent=it.desc;
+  toast(c.checked?"Marked fixed — out of the listing copy ✓":"Back to disclosed in the copy")});
  el.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const a=b.dataset.act;
   if(a==="del"){if(confirm("Delete this item and its photos?")){items=items.filter(i=>i.id!==it.id);await dbDel(it.id);render()}}
   if(a==="copytitle"){await navigator.clipboard.writeText(it.title);toast("Title copied")}
