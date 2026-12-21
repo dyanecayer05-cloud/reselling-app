@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f1f1c">
-<title>Reselling App — Sell it smarter</title>
+<title>Sort It, Sell It — One pile at a time</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <style>
@@ -54,8 +54,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </style></head><body>
 <div id="overlay">📸 Let go to add photos</div>
 <div class="wrap">
-<h1>🏷️ Reselling App</h1>
-<p class="sub">Photo in → verdict, best place to sell, price, fix-up plan, ready-to-copy listing, and tracking. Works on computer + Android. Everything saves on this device automatically.</p>
+<h1>🏷️ Sort It, Sell It</h1>
+<p class="sub"><b>One pile at a time.</b> Photo in → verdict, best place to sell, price, fix-up plan, ready-to-copy listing, and tracking. Works on computer + Android. Everything saves on this device automatically.</p>
 
 <section class="card" id="addCard">
 <h2 style="margin-top:0">1) Add photos</h2>
@@ -132,7 +132,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <button class="btn small" id="saveFb" style="margin-top:8px">Save Firebase config (inactive)</button>
 <p class="small mut" id="installHint"></p>
 <h3>App updates</h3>
-<p class="small mut" id="versionStamp">Reselling App v1.3 · Dec 21, 2026 (scroll fix + auto-update)</p>
+<p class="small mut" id="versionStamp">Sort It, Sell It v1.4 · Dec 21, 2026 (new name!)</p>
 <button class="btn small" id="checkUpdates">🔄 Check for updates</button>
 <p class="small mut" id="updateMsg"></p>
 </section>
@@ -386,7 +386,7 @@ function render(keepPlace=true){
  const _focusItem=_itemEl?_itemEl.dataset.id:null;
  const listed=items.filter(i=>i.status==="listed"),sold=items.filter(i=>i.soldPrice>0);
  $("#stats").innerHTML=`
- <div class="stat"><b>${money(items.filter(i=>!i.soldPrice&&i.status!=="gone").reduce((s,i)=>s+i.accept,0))}</b><span>Could make (accept prices)</span></div>
+ <div class="stat"><b>${money(items.filter(i=>!i.soldPrice&&i.status!=="gone").reduce((s,i)=>s+i.accept,0))}</b><span>Your hidden paycheck — sitting in that pile (accept prices)</span></div>
  <div class="stat"><b>${listed.length}</b><span>Listed now</span></div>
  <div class="stat"><b>${money(sold.reduce((s,i)=>s+i.soldPrice,0))}</b><span>Sold so far (${sold.length})</span></div>
  <div class="stat"><b>${items.filter(i=>stale(i)).length}</b><span>Needs attention</span></div>`;
@@ -553,7 +553,7 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-const APP_VERSION="v1.3";
+const APP_VERSION="v1.4";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
@@ -565,7 +565,7 @@ $("#checkUpdates").onclick=async()=>{
   if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}
   const res=await fetch("index.html?u="+Date.now(),{cache:"no-store"});
   const t=await res.text();
-  const found=(t.match(/Reselling App (v[\d.]+)/)||[])[1];
+  const found=(t.match(/Sort It, Sell It (v[\d.]+)/)||t.match(/Reselling App (v[\d.]+)/)||[])[1];
   if(found&&found!==APP_VERSION){m.textContent="Update found ("+found+") — reloading…";setTimeout(()=>location.reload(),600)}
   else m.textContent="You're on the latest version ("+APP_VERSION+"). ✓";
  }catch(e){m.textContent="Couldn't check just now (offline?) — you're on "+APP_VERSION+". Close and reopen the app to retry."}
