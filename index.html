@@ -149,7 +149,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(n%1?2:0);
-function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",3200)}
+let toastTimer;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3200)}
+const openSections=new Set(); /* "itemId:prices"|"itemId:track" — survives rerenders so page height/place holds */
 /* ---------- IndexedDB ---------- */
 let db;
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("reselling-app",1);
@@ -359,7 +360,7 @@ async function createItems(trackOnly){
   if(selMode==="fixfirst"&&!trackOnly){it.verdict="fix_first";it.reason="Your choice: fix/clean first, add updated photos, then make the final listing. Fixed flaws come out of the copy."}
   if(selMode==="asis"&&!trackOnly){it.verdict="sell";it.reason="Your choice: list as-is now, flaws disclosed in the copy."}
   items.unshift(it);await save(it)}
- staged=[];renderStaged();render();toast(groups.length+" item(s) added — verdict below ↓");
+ staged=[];renderStaged();render(false);toast(groups.length+" item(s) added — verdict below ↓");
  document.querySelector("#items").scrollIntoView({behavior:"smooth"})}
 $("#analyzeBtn").onclick=()=>createItems(false);
 $("#trackBtn").onclick=()=>createItems(true);
@@ -374,7 +375,11 @@ function stale(it){if(it.status!=="listed"||!it.listedAt)return"";const d=Math.f
 function offerAdvice(it,o){if(o.amount>=it.accept)return"✅ Take it — at/above your accept price.";
  if(o.amount>=it.floor)return`Counter at ${money(it.accept)}; take ${money(it.floor)}+ if they come back.`;
  return`Under your ${money(it.floor)} floor — counter once at ${money(it.floor)}, then decline politely.`}
-function render(){
+function render(keepPlace=true){
+ const _y=window.scrollY,_ae=document.activeElement;
+ const _itemEl=_ae&&_ae.closest?_ae.closest(".item"):null;
+ const _focusKey=_itemEl&&_ae.dataset?(_ae.dataset.flawfix!==undefined?"flawfix:"+_ae.dataset.flawfix:_ae.dataset.step!==undefined?"step:"+_ae.dataset.step:null):null;
+ const _focusItem=_itemEl?_itemEl.dataset.id:null;
  const listed=items.filter(i=>i.status==="listed"),sold=items.filter(i=>i.soldPrice>0);
  $("#stats").innerHTML=`
  <div class="stat"><b>${money(items.filter(i=>!i.soldPrice&&i.status!=="gone").reduce((s,i)=>s+i.accept,0))}</b><span>Could make (accept prices)</span></div>
@@ -402,7 +407,7 @@ function render(){
    <button class="btn small" data-act="copydesc">Copy description</button>
    <button class="btn small danger" data-act="del">Delete</button>
   </div>
-  <details><summary>Prices, where to list, fix-up &amp; listing copy</summary>
+  <details data-sec="prices" ${openSections.has(it.id+":prices")?"open":""}><summary>Prices, where to list, fix-up &amp; listing copy</summary>
    <p class="small">${esc(it.reason||"")}</p>
    ${(it.options||[]).map(o=>`<div class="plat${o.platform===it.platform?" best":""}"><b>${o.platform===it.best?"★ ":""}${o.platform}</b> list ${money(o.list)} · keep ≈${money(o.keep)} after fees <span class="mut">${esc(o.speed||"")}</span><br><span class="small">${esc(o.why||"")}</span>
    <br><button class="btn small" data-act="useplat" data-p="${o.platform}">Use this one</button></div>`).join("")}
@@ -424,7 +429,7 @@ function render(){
    <h3>Your listing — copy &amp; paste</h3><b>${esc(it.title)}</b><p class="small" style="white-space:pre-wrap">${esc(it.desc)}</p>
    <h3>Get it seen (free)</h3><ul class="small">${(it.tips||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
   </details>
-  <details><summary>Track it — status, interest &amp; offers</summary>
+  <details data-sec="track" ${openSections.has(it.id+":track")?"open":""}><summary>Track it — status, interest &amp; offers</summary>
    <div class="grid">
     <div><label>Status</label><select data-f="status">${["ready","fixing","bundle","listed","gone"].map(s=>`<option ${it.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
     <div><label>Platform</label><select data-f="platform">${Object.keys(FEES).map(s=>`<option ${it.platform===s?"selected":""}>${s}</option>`).join("")}</select></div>
@@ -443,9 +448,16 @@ function render(){
   </details>
  </article>`).join(""):'<div class="card mut">Nothing here yet — add photos above, or import your 2 current items.</div>';
  wireItems();
+ /* restore place: expanded sections kept their height, so same scrollY = same spot */
+ if(keepPlace&&window.scrollY!==_y)window.scrollTo(0,_y);
+ requestAnimationFrame(()=>{if(keepPlace&&Math.abs(window.scrollY-_y)>1)window.scrollTo(0,_y);
+  if(_focusKey&&_focusItem){const [k,v]=_focusKey.split(":");
+   const el=document.querySelector(`.item[data-id="${_focusItem}"] [data-${k}="${v}"]`);
+   if(el)el.focus({preventScroll:true})}});
 }
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id===el.dataset.id);if(!it)return;
+ el.querySelectorAll("details[data-sec]").forEach(d=>d.ontoggle=()=>{const k=it.id+":"+d.dataset.sec;d.open?openSections.add(k):openSections.delete(k)});
  el.querySelectorAll("[data-f]").forEach(inp=>inp.onchange=async()=>{const f=inp.dataset.f;
   it[f]=["list","accept","floor","views","favorites","soldPrice"].includes(f)?+inp.value||0:inp.value;
   if(f==="status"&&it.status==="listed"&&!it.listedAt)it.listedAt=Date.now();
