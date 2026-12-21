@@ -131,6 +131,10 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <textarea id="fbConfig" placeholder='{"apiKey":"…","projectId":"…"} — optional, sync not active until configured in a future update'></textarea>
 <button class="btn small" id="saveFb" style="margin-top:8px">Save Firebase config (inactive)</button>
 <p class="small mut" id="installHint"></p>
+<h3>App updates</h3>
+<p class="small mut" id="versionStamp">Reselling App v1.3 · Dec 21, 2026 (scroll fix + auto-update)</p>
+<button class="btn small" id="checkUpdates">🔄 Check for updates</button>
+<p class="small mut" id="updateMsg"></p>
 </section>
 <p class="small mut">Prices are smart estimates from brand, condition, and sold-price logic — you always make the final call. Fee math is approximate. Nothing is lost when you close the app: items + photos save on this device.</p>
 </div>
@@ -549,6 +553,22 @@ $("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
  }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed — ${esc(c.provider)} said: “${esc(e.message)}”<br>Model tried: <b>${esc(c.model||AI_MODELS[c.provider])}</b>. If it mentions access or the model not existing, that model may have been retired — check the model name in Settings below (current Groq default: ${AI_MODELS.groq}), Save AI settings, and try again. Your key is untouched. No harm either way — the quick chips work without AI.</div>`}};
 showAi();
 $("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+const APP_VERSION="v1.3";
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+ let reloaded=false;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload()});
+ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+}
+$("#checkUpdates").onclick=async()=>{
+ const m=$("#updateMsg");m.textContent="Checking for updates…";
+ try{
+  if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}
+  const res=await fetch("index.html?u="+Date.now(),{cache:"no-store"});
+  const t=await res.text();
+  const found=(t.match(/Reselling App (v[\d.]+)/)||[])[1];
+  if(found&&found!==APP_VERSION){m.textContent="Update found ("+found+") — reloading…";setTimeout(()=>location.reload(),600)}
+  else m.textContent="You're on the latest version ("+APP_VERSION+"). ✓";
+ }catch(e){m.textContent="Couldn't check just now (offline?) — you're on "+APP_VERSION+". Close and reopen the app to retry."}
+};
 load();
 </script></body></html>
