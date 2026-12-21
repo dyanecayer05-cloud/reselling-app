@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1f1c">
+<title>Reselling App — Sell it smarter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#0d1714;--card:#16241f;--card2:#1b2d26;--ink:#eef6f2;--mut:#a7beb4;--acc:#35c48d;--acc2:#f2b544;--bad:#ff7a6b;--line:#2a4238;--r:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1060px;margin:0 auto;padding:16px 14px 70px}
+h1{font-size:28px;margin:6px 0 2px}h2{font-size:20px;margin:22px 0 10px}h3{margin:14px 0 6px}
+.sub{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;font-size:15px}
+.btn:active{transform:scale(.98)}.btn.primary{background:var(--acc);color:#06251a;border-color:transparent}
+.btn.warn{background:var(--acc2);color:#3a2703;border-color:transparent}.btn.danger{color:var(--bad)}
+.btn.small{padding:8px 11px;font-size:13px;border-radius:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+input,select,textarea{width:100%;background:#0e1a16;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+textarea{min-height:70px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.chip{border:1px solid var(--line);background:#0e1a16;color:var(--ink);border-radius:999px;padding:8px 13px;cursor:pointer;font-weight:600}
+.chip.on{background:var(--acc);color:#06251a;border-color:transparent}
+#dropbox{border:2px dashed #3d6a58;border-radius:var(--r);padding:22px;text-align:center;color:var(--mut);margin:12px 0}
+#dropbox.lit{border-color:var(--acc2);background:#243528;color:var(--ink)}
+#overlay{position:fixed;inset:0;background:rgba(10,30,22,.88);display:none;place-items:center;z-index:60;font-size:34px;font-weight:800}
+#overlay.show{display:grid}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.thumbs figure{margin:0;position:relative}.thumbs img{width:92px;height:92px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.thumbs button{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-weight:800;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}.stat b{font-size:26px;display:block}.stat span{color:var(--mut);font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+.item .head{display:flex;gap:12px}.item .ph{width:86px;height:86px;border-radius:12px;object-fit:cover;background:#0e1a16;flex:0 0 auto}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.02em}
+.b-sell{background:var(--acc);color:#06251a}.b-bundle{background:#7cc7ff;color:#06283d}.b-fix_first{background:var(--acc2);color:#3a2703}
+.b-donate{background:#c9a7ff;color:#2c1454}.b-toss{background:#5a6b63;color:#fff}
+.mut{color:var(--mut)}.small{font-size:13px}.price{font-size:17px}.price b{color:var(--acc)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acc)}
+.plat{border:1px solid var(--line);border-radius:12px;padding:11px;margin:8px 0;background:#122019}
+.plat.best{border-color:var(--acc)}
+.step{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.step:last-child{border:0}
+.notice{background:#243528;border:1px solid #3d6a58;border-radius:12px;padding:12px;margin:10px 0}
+.err{background:#3a1d19;border-color:#7a3a30}
+#camModal{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}
+#camModal.show{display:flex}#camVideo{flex:1;width:100%;object-fit:cover;min-height:0}
+.camBar{padding:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;background:#0d1714}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--acc);color:#06251a;font-weight:800;padding:12px 18px;border-radius:999px;display:none;z-index:80;max-width:92vw;text-align:center}
+@media(max-width:560px){h1{font-size:24px}.btn{padding:12px 13px}.item .ph{width:70px;height:70px}}
+</style></head><body>
+<div id="overlay">📸 Let go to add photos</div>
+<div class="wrap">
+<h1>🏷️ Reselling App</h1>
+<p class="sub">Photo in → verdict, best place to sell, price, fix-up plan, ready-to-copy listing, and tracking. Works on computer + Android. Everything saves on this device automatically.</p>
+
+<section class="card" id="addCard">
+<h2 style="margin-top:0">1) Add photos</h2>
+<div class="row">
+<button class="btn primary" id="chooseBtn">🖼️ Choose photos</button>
+<button class="btn warn" id="camBtn">📷 Take photo</button>
+<button class="btn" id="pasteBtn">📋 Paste photo</button>
+<a class="btn" href="https://photos.google.com/" target="_blank" rel="noopener" style="text-decoration:none">↗ Open Google Photos</a>
+</div>
+<input type="file" id="fileIn" accept="image/*" multiple hidden>
+<input type="file" id="camFileIn" accept="image/*" capture="environment" hidden>
+<div id="dropbox"><b>Drop photo files here</b><br><span class="small">…or anywhere on this page. Paste with Ctrl+V works too.</span></div>
+<div class="notice small"><b>Getting phone photos in on the computer:</b> the Google Photos button only opens it in a new tab (switch to the account your phone backs up to if your pics aren't there). Select photos → download them → come back here and <b>Choose photos</b> from Downloads, or drag the downloaded files in. Dragging straight out of the Google Photos grid usually just selects photos — open one big, right-click → Copy image → Ctrl+V here instead.</div>
+<div class="thumbs" id="staged"></div>
+<label>How should staged photos be grouped?</label>
+<div class="chips" id="groupChips">
+<button class="chip on" data-g="one">All photos = one item</button>
+<button class="chip" data-g="each">Each photo = its own item</button>
+</div>
+
+<h2>2) Quick details <span class="mut small">(tap chips — no typing needed unless you want)</span></h2>
+<div class="grid">
+<div><label>Brand (if known)</label><input id="fBrand" placeholder="e.g. Ralph Lauren"></div>
+<div><label>Item name</label><input id="fName" placeholder="e.g. Purple cable-knit sweater"></div>
+<div><label>Size</label><input id="fSize" placeholder="e.g. L, 10C, 36D"></div>
+<div><label>Color</label><input id="fColor" placeholder="e.g. Purple"></div>
+<div><label>Material (real one — never “Other”)</label><input id="fMaterial" placeholder="e.g. Cotton"></div>
+<div><label>Cost new / retail $ (optional)</label><input id="fRetail" type="number" min="0" step="1" placeholder="e.g. 55"></div>
+</div>
+<label>Category</label><div class="chips" id="catChips"></div>
+<label>Condition</label><div class="chips" id="condChips"></div>
+<label>Flaws / notes (optional)</label>
+<textarea id="fFlaws" placeholder="e.g. small peeling spot, wrinkles from storage, snag on front — or leave blank"></textarea>
+<div class="row" style="margin-top:12px">
+<button class="btn primary" id="analyzeBtn" style="font-size:17px;padding:14px 20px">✨ Make my listing</button>
+<button class="btn" id="aiBtn">🤖 Identify photo with my free AI key</button>
+<button class="btn" id="trackBtn">＋ Track a listing I already posted</button>
+</div>
+<div id="addMsg"></div>
+</section>
+
+<section>
+<div class="stats" id="stats"></div>
+<div class="tabs" id="tabs"></div>
+<div class="row">
+<input id="search" placeholder="Search brand, item, platform…" style="flex:1;min-width:180px">
+<button class="btn small" id="seedBtn">Import my 2 current items</button>
+<button class="btn small" id="csvBtn">Export CSV</button>
+<button class="btn small" id="backupBtn">⬇ Backup JSON</button>
+<button class="btn small" id="restoreBtn">⬆ Restore JSON</button>
+<input type="file" id="restoreIn" accept="application/json" hidden>
+</div>
+<div id="items"></div>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">Settings</h2>
+<h3>Free AI photo ID (optional)</h3>
+<p class="small mut">The app is fully smart without this. If you paste your own free Groq or Gemini key, “Identify photo” can fill in brand/category/size from a photo. Your key is stored <b>only on this device</b> (localStorage) and sent only to that provider.</p>
+<div class="grid">
+<div><label>Provider</label><select id="aiProvider"><option value="groq">Groq (free)</option><option value="gemini">Gemini (free)</option></select></div>
+<div><label>API key</label><input id="aiKey" type="password" placeholder="Paste key — stored locally only"></div>
+<div><label>Model (editable)</label><input id="aiModel"></div>
+</div>
+<button class="btn small" id="saveAi" style="margin-top:10px">Save AI settings</button>
+<h3>Sync between phone &amp; computer (optional, later)</h3>
+<p class="small mut">Right now items save on each device separately — use Backup/Restore JSON to move them. Optional Firebase sync (like EcoSoles) can be switched on later with your own Firebase project config; nothing is invented or pre-filled. Paste config JSON here to keep it ready:</p>
+<textarea id="fbConfig" placeholder='{"apiKey":"…","projectId":"…"} — optional, sync not active until configured in a future update'></textarea>
+<button class="btn small" id="saveFb" style="margin-top:8px">Save Firebase config (inactive)</button>
+<p class="small mut" id="installHint"></p>
+</section>
+<p class="small mut">Prices are smart estimates from brand, condition, and sold-price logic — you always make the final call. Fee math is approximate. Nothing is lost when you close the app: items + photos save on this device.</p>
+</div>
+
+<div id="camModal">
+<video id="camVideo" autoplay playsinline muted></video>
+<div class="camBar">
+<button class="btn primary" id="snapBtn">📸 Snap photo</button>
+<button class="btn" id="flipBtn">🔄 Flip camera</button>
+<button class="btn" id="camClose">✓ Done</button>
+</div>
+<div class="camBar" id="camMsg" style="padding-top:0"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const money=n=>"$"+(Math.round(n*100)/100).toFixed(n%1?2:0);
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",3200)}
+/* ---------- IndexedDB ---------- */
+let db;
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("reselling-app",1);
+r.onupgradeneeded=()=>r.result.createObjectStore("items",{keyPath:"id"});
+r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+const tx=(mode,fn)=>new Promise((res,rej)=>{const t=db.transaction("items",mode),s=t.objectStore("items");const out=fn(s);
+t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);t.onerror=()=>rej(t.error)});
+const dbAll=()=>tx("readonly",s=>s.getAll());
+const dbPut=it=>tx("readwrite",s=>s.put(it));
+const dbDel=id=>tx("readwrite",s=>s.delete(id));
+/* ---------- Rules engine ---------- */
+const SEARCHED=["ralph lauren","lululemon","nike","jordan","adidas","under armour","levi","american eagle","coach","michael kors","carhartt","patagonia","north face","columbia","madewell","free people","anthropologie","maidenform","american giant","realtree","danskin","tek gear"];
+const BASIC=["time and tru","no boundaries","secret treasures","merona","mudd","charlotte russe","so ","aéropostale","aeropostale","port & company","gogo","bbj","rue+","love","aiqishi","iz byer","perfect tee","pink republic"];
+const CATS={"Women's tops":9,"Women's dresses":14,"Jeans & pants":13,"Leggings & activewear":10,"Sweaters & hoodies":15,"Jackets & coats":24,"Shoes":22,"Men's clothing":12,"Kids' clothing":8,"Bras & intimates":10,"Bags & accessories":16,"Furniture & big items":60,"Electronics":35,"Toys & games":12,"Home & kitchen":14,"Other item":10};
+const CONDS={"New with tags":1,"New without tags":.85,"Very good / like new":.68,"Good":.5,"Fair / flaws":.34,"Poor":.16};
+const FEES={"Vinted":0,"eBay":.1325,"Poshmark":.20,"Mercari":.10,"Facebook Marketplace":0,"Depop":.10};
+const DEF_MAT={"Jeans & pants":"Cotton","Leggings & activewear":"Polyester","Bras & intimates":"Nylon","Jackets & coats":"Polyester","Shoes":"Synthetic","Furniture & big items":"Wood"};
+function brandTier(b){b=(b||"").toLowerCase();if(SEARCHED.some(x=>b.includes(x)))return"searched";if(BASIC.some(x=>b.includes(x.trim())))return"basic";return b?"mid":"unknown"}
+function analyze(d){
+ const tier=brandTier(d.brand), base=CATS[d.category]||10, cond=CONDS[d.condition]||.6;
+ let val=base*cond*(tier==="searched"?2.2:tier==="mid"?1.15:tier==="basic"?.72:.85);
+ if(d.retail)val=Math.max(val,Math.min(d.retail*.7,d.retail*cond*(tier==="searched"?.85:.65)));
+ const niche=/skull|moto|biker|leather|vintage|collectible|graphic|embroider/i.test((d.name||"")+" "+(d.flaws||""));
+ if(niche)val*=1.55;
+ const flaws=(d.flaws||"").toLowerCase();
+ const fixable=/peel|stain|wrinkle|snag|thread|odor|smell|button|zip|dirty|scuff|crease/.test(flaws);
+ if(flaws)val*=.82;
+ val=Math.max(2,val);
+ const big=d.category==="Furniture & big items";
+ let verdict,reason;
+ if(d.condition==="Poor"&&val<8){verdict="toss";reason="Poor condition and low value — not worth your listing time or a buyer complaint."}
+ else if(fixable&&val>=10){verdict="fix_first";reason="Worth fixing first: a quick fix-up lifts it into a sellable price and prevents returns. If flaws turn out widespread, stop and donate instead."}
+ else if(val<6||(tier==="basic"&&val<9&&!/jeans|dress|jacket|shoes/i.test(d.category))){verdict="bundle";reason="Too low to sell alone once shipping/fees hit the buyer — bundle with same-size items so shipping feels worth it."}
+ else if(val<5){verdict="donate";reason="Realistic keep is under ~$5 — donate and spend listing time on better items."}
+ else{verdict="sell";reason=tier==="searched"?"Searched brand — buyers look for this by name, so it can carry a real price.":"Priced to move with room for offers."}
+ const list=Math.max(3,Math.round(val*1.18)),accept=Math.max(2,Math.round(list*.8)),floor=Math.max(2,Math.round(list*.64));
+ // platform ranking
+ const scores={};
+ const add=(p,s,why,speed)=>scores[p]={platform:p,score:s,why,speed};
+ if(big){add("Facebook Marketplace",100,"Big/heavy = local cash pickup, no shipping eating the profit.","Days to a few weeks locally");
+  add("eBay",40,"Only if it's a searched brand/model worth shipping.","1–4 weeks");add("Mercari",35,"Backup for general household items.","2–4 weeks")}
+ else if(niche&&val>=15){add("eBay",95,"Niche design/size — nationwide search pool beats local/Vinted lowballing; the design does the selling.","1–3 weeks in season");
+  add("Mercari",75,"Good backup, simpler than eBay, fewer niche searchers.","2–4 weeks");
+  add("Facebook Marketplace",65,"Cash pickup avoids shipping a bulky item; local pool is smaller.","Unpredictable");
+  add("Vinted",55,"No seller fee, but prices run low and buyer pays shipping — expect low offers.","2–5 weeks")}
+ else if(tier==="searched"){add("eBay",95,"Biggest search pool for a brand people type in by name.","1–3 weeks");
+  add("Poshmark",80,"Strong for women's brand-name clothing; sharing keeps it visible.","1–4 weeks");
+  add("Vinted",70,"No seller fee, but prices run low even for brands.","1–4 weeks, offers below asking");
+  add("Mercari",65,"Simpler listing, smaller search pool.","2–4 weeks")}
+ else if(verdict==="bundle"||tier==="basic"){add("Vinted",95,"No seller fee and bundles are normal here — best home for basics.","1–4 weeks");
+  add("Mercari",70,"Good backup for general items.","2–4 weeks");add("Facebook Marketplace",60,"Local bundle/cash pickup can work, smaller pool.","Unpredictable");
+  add("Depop",50,"Only if it's trendy/vintage-looking.","2–5 weeks")}
+ else{add("Vinted",85,"No seller fee, familiar, good for everyday clothes.","1–4 weeks");
+  add("Mercari",75,"General items do fine here.","2–4 weeks");add("eBay",65,"Worth it if the item is specific/searchable.","1–4 weeks");
+  add("Facebook Marketplace",55,"Cash pickup avoids shipping; local pool is smaller.","Unpredictable")}
+ const options=Object.values(scores).sort((a,b)=>b.score-a.score).slice(0,4).map(o=>{
+   const fee=FEES[o.platform]||0;let keep=list*(1-fee);if(o.platform==="Poshmark"&&list<15)keep=list-2.95;
+   return{...o,list,keep:Math.round(keep*100)/100}});
+ // fix steps
+ const steps=[];
+ const step=(s,min,lift)=>steps.push({s,min,lift,done:false});
+ if(/peel/.test(flaws))step("Photograph peeling close-up first. Trim only loose lifted edges, dab thin layers of flexible matching paint, let each dry. Disclose the touch-up in the listing.",25,"+$8–12 vs selling visibly peeling");
+ if(/stain|dirty/.test(flaws))step("Treat stain / wash per label, air-dry, re-check in daylight. Photograph anything that remains.",20,"+$3–6, prevents returns");
+ if(/wrinkle|crease/.test(flaws)||/top|dress|sweater|jacket/i.test(d.category))step("Steam or hang 24h to drop wrinkles (never iron faux leather directly).",10,"+$2–5 in photos");
+ if(/snag|thread/.test(flaws))step("Trim loose threads; tack any hem stitch that's actually coming undone.",5,"+$2–3, removes lowball excuse");
+ if(/odor|smell/.test(flaws))step("Air out / wash; only list when smell is gone, and say so honestly.",15,"Protects price + reviews");
+ step("Check zips, buttons, seams, pockets; note every flaw you find.",5,"Avoids not-as-described returns");
+ step("Measure flat (pit-to-pit + length for tops; waist + inseam for pants) and add to listing.",5,"Fewer questions, faster sale");
+ const shots=["Front, flat/hung on plain background","Back","Brand + size label (real photo, readable)"];
+ if(/jeans|pants|legging/i.test(d.category))shots.push("Waistband + full leg","Back pockets / ankle detail");
+ if(/shoes/i.test(d.category))shots.push("Soles","Size label inside","Toe + heel close-ups");
+ if(flaws)shots.push("Flaw close-up with coin for scale");
+ shots.push("Any feature detail (logo, pocket, texture)");
+ const material=d.material||DEF_MAT[d.category]||"Cotton";
+ const title=[d.brand,d.name||d.category.replace(/s$/,""),d.size].filter(Boolean).join(" ").slice(0,70);
+ const kw=[d.brand,d.name,d.category,d.size,d.color,material].filter(Boolean).join(", ").toLowerCase();
+ const desc=`${[d.brand,d.name].filter(Boolean).join(" ")}${d.size?", size "+d.size:""}${d.color?", "+d.color:""}. Condition: ${d.condition}.${d.flaws?" Please note: "+d.flaws+" — see photos.":" No flaws found; check photos."}\n\nMaterial: ${material}.\nMeasurements: pit to pit ___ in, length ___ in (compare to an item you own).\n\n✨ Offers welcome — send a reasonable one and I'll accept or counter fast. Bundle 2+ items to save on shipping. I ship quickly, usually 1–2 days.\n\nKeywords: ${kw}`;
+ const tips=["Post in the evening (7–10pm) — biggest first-hours push.","Send offers to anyone who favorites it ($1–3 under list).","No favorites in 5 days? Drop $2 — price drops notify likers.","Bundle discount on (10% off 2, 20% off 3+) helps add-ons."];
+ if(tier==="searched")tips.unshift("Brand item: measurements in the listing matter more than a price drop.");
+ return{verdict,reason,tier,list,accept,floor,options,best:options[0].platform,steps,shots,material,title,desc,tips};
+}
+/* ---------- State ---------- */
+let items=[],staged=[],groupMode="one",selCat="Women's tops",selCond="Very good / like new",tab="all";
+const uid=()=>Date.now()+"-"+Math.random().toString(36).slice(2,8);
+async function load(){await idb();items=(await dbAll())||[];items.sort((a,b)=>b.created-a.created);render()}
+async function save(it){await dbPut(it)}
+/* ---------- Photo intake ---------- */
+function compress(file){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const max=1200,sc=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=img.width*sc;c.height=img.height*sc;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  res(c.toDataURL("image/jpeg",.82))};img.onerror=()=>res(null);img.src=url})}
+async function addFiles(files){let n=0;for(const f of files){if(!f.type||!f.type.startsWith("image/"))continue;
+ const d=await compress(f);if(d){staged.push(d);n++}}renderStaged();
+ toast(n?n+" photo(s) added":"No image files found in that drop/paste")}
+function renderStaged(){$("#staged").innerHTML=staged.map((s,i)=>`<figure><img src="${s}"><button data-rm="${i}" title="Remove">×</button></figure>`).join("");
+ $$("#staged [data-rm]").forEach(b=>b.onclick=()=>{staged.splice(+b.dataset.rm,1);renderStaged()})}
+$("#chooseBtn").onclick=()=>$("#fileIn").click();
+$("#fileIn").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
+$("#pasteBtn").onclick=async()=>{try{const its=await navigator.clipboard.read();let got=[];
+ for(const it of its)for(const t of it.types)if(t.startsWith("image/"))got.push(await it.getType(t));
+ if(got.length)addFiles(got);else toast("Nothing copied yet — Copy image in Google Photos, then Paste / Ctrl+V")}catch(e){toast("Paste blocked here — press Ctrl+V on this page instead")}};
+document.addEventListener("paste",e=>{const fs=[...(e.clipboardData||{}).files||[]];if(fs.length)addFiles(fs)});
+let dragN=0;
+addEventListener("dragenter",e=>{e.preventDefault();dragN++;$("#overlay").classList.add("show");$("#dropbox").classList.add("lit")});
+addEventListener("dragleave",e=>{if(--dragN<=0){dragN=0;$("#overlay").classList.remove("show");$("#dropbox").classList.remove("lit")}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",async e=>{e.preventDefault();dragN=0;$("#overlay").classList.remove("show");$("#dropbox").classList.remove("lit");
+ const fs=[...e.dataTransfer.files];if(fs.length)return addFiles(fs);
+ const html=e.dataTransfer.getData("text/html"),uri=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
+ const m=(html.match(/src="([^"]+)"/)||[])[1]||uri;
+ if(m&&/^https?:/.test(m)){toast("That drag carried a link, not a file — trying to fetch it…");
+  try{const r=await fetch(m);const b=await r.blob();if(b.type.startsWith("image/"))return addFiles([b]);throw 0}
+  catch(_){toast("Google wouldn't hand that photo over — Copy image + Ctrl+V, or download then Choose photos")}}
+ else toast("That drop had no photo files (Google Photos grid only selects) — download, then drag the files")});
+/* camera */
+let stream=null,facing="environment";
+async function startCam(){$("#camModal").classList.add("show");$("#camMsg").textContent="";
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+  $("#camVideo").srcObject=stream}
+ catch(e){$("#camMsg").innerHTML=`<span>Camera didn't start (${e.name||"blocked"}). If you clicked Allow and it still fails, the browser is blocking it — use Choose photos here, or snap on your phone.</span>
+ <button class="btn small" onclick="document.querySelector('#camFileIn').click()">Use device camera / picker instead</button>`}}
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("#camModal").classList.remove("show")}
+$("#camBtn").onclick=startCam;$("#camClose").onclick=stopCam;
+$("#flipBtn").onclick=()=>{facing=facing==="environment"?"user":"environment";if(stream)stream.getTracks().forEach(t=>t.stop());startCam()};
+$("#snapBtn").onclick=()=>{const v=$("#camVideo");if(!v.videoWidth){toast("No camera picture yet");return}
+ const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext("2d").drawImage(v,0,0);staged.push(c.toDataURL("image/jpeg",.85));renderStaged();toast("Snapped ✓ — snap front/back/label, then Done")};
+$("#camFileIn").onchange=e=>{addFiles([...e.target.files]);e.target.value="";stopCam()};
+/* chips */
+function chips(el,vals,get,set){el.innerHTML=vals.map(v=>`<button class="chip${v===get()?" on":""}" data-v="${v}">${v}</button>`).join("");
+ el.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{set(b.dataset.v);chips(el,vals,get,set)})}
+chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v);
+chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v);
+$$("#groupChips .chip").forEach(b=>b.onclick=()=>{groupMode=b.dataset.g;$$("#groupChips .chip").forEach(x=>x.classList.toggle("on",x===b))});
+/* create items */
+function formData(){return{brand:$("#fBrand").value.trim(),name:$("#fName").value.trim(),size:$("#fSize").value.trim(),
+ color:$("#fColor").value.trim(),material:$("#fMaterial").value.trim(),retail:+$("#fRetail").value||0,
+ category:selCat,condition:selCond,flaws:$("#fFlaws").value.trim()}}
+async function createItems(trackOnly){
+ const d=formData();
+ if(!d.brand&&!d.name&&!staged.length){toast("Add a photo or at least a brand/item name first");return}
+ const groups=groupMode==="each"&&staged.length?staged.map(s=>[s]):[staged.slice()];
+ for(const photos of groups){const a=analyze(d);
+  const it={id:uid(),created:Date.now(),...d,photos,material:a.material,verdict:a.verdict,reason:a.reason,
+   options:a.options,best:a.best,platform:a.best,list:a.list,accept:a.accept,floor:a.floor,
+   steps:a.steps,shots:a.shots,title:a.title,desc:a.desc,tips:a.tips,
+   status:trackOnly?"listed":(a.verdict==="fix_first"?"fixing":a.verdict==="bundle"?"bundle":a.verdict==="donate"||a.verdict==="toss"?"gone":"ready"),
+   listedAt:trackOnly?Date.now():null,views:0,favorites:0,offers:[],soldPrice:0};
+  items.unshift(it);await save(it)}
+ staged=[];renderStaged();render();toast(groups.length+" item(s) added — verdict below ↓");
+ document.querySelector("#items").scrollIntoView({behavior:"smooth"})}
+$("#analyzeBtn").onclick=()=>createItems(false);
+$("#trackBtn").onclick=()=>createItems(true);
+/* ---------- Render ---------- */
+const VERDICT={sell:"SELL IT",bundle:"BUNDLE IT",fix_first:"FIX FIRST",donate:"DONATE",toss:"TOSS"};
+const TABS=[["all","Everything"],["ready","Ready to list"],["fixing","Fixing"],["bundle","Bundle pile"],["listed","Listed & offers"],["gone","Sold / gone"]];
+function stale(it){if(it.status!=="listed"||!it.listedAt)return"";const d=Math.floor((Date.now()-it.listedAt)/864e5);
+ if(d>=14)return`⏰ ${d}d listed — delete + repost fresh in the evening, or drop $${Math.max(2,Math.round(it.list*.15))}.`;
+ if(d>=5&&!it.favorites)return`⏰ ${d}d, no favorites — drop $2 to notify viewers, check title keywords.`;
+ if(it.favorites>=5)return`♥ ${it.favorites} favorites — send likers an offer $${Math.max(1,Math.round(it.list*.1))} under list.`;
+ return""}
+function offerAdvice(it,o){if(o.amount>=it.accept)return"✅ Take it — at/above your accept price.";
+ if(o.amount>=it.floor)return`Counter at ${money(it.accept)}; take ${money(it.floor)}+ if they come back.`;
+ return`Under your ${money(it.floor)} floor — counter once at ${money(it.floor)}, then decline politely.`}
+function render(){
+ const listed=items.filter(i=>i.status==="listed"),sold=items.filter(i=>i.soldPrice>0);
+ $("#stats").innerHTML=`
+ <div class="stat"><b>${money(items.filter(i=>!i.soldPrice&&i.status!=="gone").reduce((s,i)=>s+i.accept,0))}</b><span>Could make (accept prices)</span></div>
+ <div class="stat"><b>${listed.length}</b><span>Listed now</span></div>
+ <div class="stat"><b>${money(sold.reduce((s,i)=>s+i.soldPrice,0))}</b><span>Sold so far (${sold.length})</span></div>
+ <div class="stat"><b>${items.filter(i=>stale(i)).length}</b><span>Needs attention</span></div>`;
+ $("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="chip${tab===k?" on":""}" data-tab="${k}">${l}${k!=="all"?" ("+items.filter(i=>i.status===k).length+")":""}</button>`).join("");
+ $$("#tabs .chip").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+ const q=$("#search").value.toLowerCase();
+ const show=items.filter(i=>(tab==="all"||i.status===tab)&&(!q||JSON.stringify([i.brand,i.name,i.platform,i.category]).toLowerCase().includes(q)));
+ $("#items").innerHTML=show.length?show.map(it=>`
+ <article class="item" data-id="${it.id}">
+  <div class="head">${it.photos&&it.photos[0]?`<img class="ph" src="${it.photos[0]}">`:`<div class="ph" style="display:grid;place-items:center;font-size:30px">🏷️</div>`}
+  <div style="flex:1;min-width:0"><span class="badge b-${it.verdict}">${VERDICT[it.verdict]||it.verdict}</span>
+  <h3 style="margin:6px 0 2px">${esc(it.title||it.name||it.category)}</h3>
+  <div class="mut small">${esc([it.brand,it.size&&"Size "+it.size,it.color,it.material,it.condition].filter(Boolean).join(" · "))} · ${esc(it.status)}${it.platform?" · "+esc(it.platform):""}${it.listedAt?" · "+Math.max(0,Math.floor((Date.now()-it.listedAt)/864e5))+"d listed":""}</div>
+  <div class="price"><b>${money(it.list)}</b> list · ${money(it.accept)} accept · ${money(it.floor)} floor</div>
+  <div class="small mut">👁 ${it.views||0} views · ♥ ${it.favorites||0} favorites${it.soldPrice?" · 💵 sold "+money(it.soldPrice):""}</div>
+  ${stale(it)?`<div class="notice small">${stale(it)}</div>`:""}
+  </div></div>
+  <div class="thumbs">${(it.photos||[]).map(p=>`<figure><img src="${p}"></figure>`).join("")}</div>
+  <div class="row">
+   <button class="btn small" data-act="addphoto">＋ Add photo</button>
+   <button class="btn small" data-act="copytitle">Copy title</button>
+   <button class="btn small" data-act="copydesc">Copy description</button>
+   <button class="btn small danger" data-act="del">Delete</button>
+  </div>
+  <details><summary>Prices, where to list, fix-up &amp; listing copy</summary>
+   <p class="small">${esc(it.reason||"")}</p>
+   ${(it.options||[]).map(o=>`<div class="plat${o.platform===it.platform?" best":""}"><b>${o.platform===it.best?"★ ":""}${o.platform}</b> list ${money(o.list)} · keep ≈${money(o.keep)} after fees <span class="mut">${esc(o.speed||"")}</span><br><span class="small">${esc(o.why||"")}</span>
+   <br><button class="btn small" data-act="useplat" data-p="${o.platform}">Use this one</button></div>`).join("")}
+   <h3>🔧 Fix it up first</h3>
+   ${(it.steps||[]).map((s,i)=>`<div class="step"><input type="checkbox" style="width:auto" data-step="${i}" ${s.done?"checked":""}><div>${esc(s.s)} <span class="mut small">· ~${s.min} min · ${esc(s.lift)}</span></div></div>`).join("")}
+   <h3>📸 Photos for the listing</h3><div class="chips">${(it.shots||[]).map((s,i)=>`<span class="chip${i<(it.photos||[]).length?" on":""}">${i<(it.photos||[]).length?"✓ ":"📷 "}${esc(s)}</span>`).join("")}</div>
+   <h3>Your listing — copy &amp; paste</h3><b>${esc(it.title)}</b><p class="small" style="white-space:pre-wrap">${esc(it.desc)}</p>
+   <h3>Get it seen (free)</h3><ul class="small">${(it.tips||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+  </details>
+  <details><summary>Track it — status, interest &amp; offers</summary>
+   <div class="grid">
+    <div><label>Status</label><select data-f="status">${["ready","fixing","bundle","listed","gone"].map(s=>`<option ${it.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div><label>Platform</label><select data-f="platform">${Object.keys(FEES).map(s=>`<option ${it.platform===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div><label>List $</label><input type="number" data-f="list" value="${it.list}"></div>
+    <div><label>Accept $</label><input type="number" data-f="accept" value="${it.accept}"></div>
+    <div><label>Floor $</label><input type="number" data-f="floor" value="${it.floor}"></div>
+    <div><label>Views</label><input type="number" data-f="views" value="${it.views||0}"></div>
+    <div><label>Favorites</label><input type="number" data-f="favorites" value="${it.favorites||0}"></div>
+    <div><label>Sold for $ (0 = not sold)</label><input type="number" data-f="soldPrice" value="${it.soldPrice||0}"></div>
+   </div>
+   <h3>Offers</h3>
+   ${(it.offers||[]).map(o=>`<div class="plat"><b>${money(o.amount)}</b> from ${esc(o.buyer||"buyer")} · ${esc(o.status||"pending")}<br><span class="small">${offerAdvice(it,o)}</span></div>`).join("")||'<p class="small mut">No offers logged yet.</p>'}
+   <div class="row"><input placeholder="Offer $" type="number" data-offeramt style="max-width:130px">
+   <input placeholder="Buyer name" data-offerbuyer style="max-width:180px">
+   <button class="btn small" data-act="addoffer">Log offer</button></div>
+  </details>
+ </article>`).join(""):'<div class="card mut">Nothing here yet — add photos above, or import your 2 current items.</div>';
+ wireItems();
+}
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function wireItems(){$$("#items .item").forEach(el=>{const it=items.find(i=>i.id===el.dataset.id);if(!it)return;
+ el.querySelectorAll("[data-f]").forEach(inp=>inp.onchange=async()=>{const f=inp.dataset.f;
+  it[f]=["list","accept","floor","views","favorites","soldPrice"].includes(f)?+inp.value||0:inp.value;
+  if(f==="status"&&it.status==="listed"&&!it.listedAt)it.listedAt=Date.now();
+  if(it.soldPrice>0)it.status="gone";await save(it);render()});
+ el.querySelectorAll("[data-step]").forEach(c=>c.onchange=async()=>{it.steps[+c.dataset.step].done=c.checked;await save(it)});
+ el.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const a=b.dataset.act;
+  if(a==="del"){if(confirm("Delete this item and its photos?")){items=items.filter(i=>i.id!==it.id);await dbDel(it.id);render()}}
+  if(a==="copytitle"){await navigator.clipboard.writeText(it.title);toast("Title copied")}
+  if(a==="copydesc"){await navigator.clipboard.writeText(it.desc);toast("Description copied")}
+  if(a==="useplat"){it.platform=b.dataset.p;await save(it);render();toast("Platform set to "+it.platform)}
+  if(a==="addoffer"){const amt=+el.querySelector("[data-offeramt]").value;if(!amt)return toast("Enter the offer amount");
+   it.offers.push({amount:amt,buyer:el.querySelector("[data-offerbuyer]").value,status:"pending",at:Date.now()});await save(it);render()}
+  if(a==="addphoto"){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.multiple=true;
+   inp.onchange=async()=>{for(const f of inp.files){const d=await compress(f);if(d)it.photos.push(d)}await save(it);render();toast("Photo added ✓")};inp.click()}
+ })})}
+$("#search").oninput=render;
+/* seed her 2 items */
+$("#seedBtn").onclick=async()=>{
+ const seeds=[
+  {brand:"Aiqishi",name:"Men's Skull Moto Jacket",size:"3XL",color:"Black",material:"Faux Leather (Polyurethane)",category:"Jackets & coats",condition:"Good",flaws:"small peeling spot — fixing it",retail:55,
+   force:{verdict:"fix_first",platform:"eBay",list:35,accept:28,floor:22,status:"fixing"}},
+  {brand:"Ralph Lauren",name:"Purple Cable-Knit Sweater",size:"L",color:"Purple",material:"Cotton",category:"Sweaters & hoodies",condition:"Very good / like new",flaws:"",retail:0,
+   force:{verdict:"sell",platform:"Vinted",list:30,accept:25,floor:22,status:"listed",views:87,favorites:33,listedAt:Date.now()-864e5,
+    offers:[{amount:25,buyer:"wenmed26",status:"pending",at:Date.now()}]}}];
+ let added=0;
+ for(const s of seeds){if(items.some(i=>i.brand===s.brand&&i.name===s.name))continue;
+  const{force,...d}=s,a=analyze(d);
+  const it={id:uid(),created:Date.now(),...d,photos:[],verdict:a.verdict,reason:a.reason,options:a.options,best:a.best,
+   platform:a.best,list:a.list,accept:a.accept,floor:a.floor,steps:a.steps,shots:a.shots,title:a.title,desc:a.desc,tips:a.tips,
+   status:"ready",listedAt:null,views:0,favorites:0,offers:[],soldPrice:0,...force};
+  items.unshift(it);await save(it);added++}
+ render();toast(added?added+" item(s) imported — add their photos with ＋ Add photo":"Already imported")};
+/* export / import / csv */
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$("#backupBtn").onclick=()=>download("reselling-backup.json",JSON.stringify(items),"application/json");
+$("#restoreBtn").onclick=()=>$("#restoreIn").click();
+$("#restoreIn").onchange=async e=>{try{const arr=JSON.parse(await e.target.files[0].text());
+ for(const it of arr){if(!items.some(i=>i.id===it.id)){items.unshift(it);await save(it)}}render();toast("Backup restored ✓")}
+ catch(_){toast("That file didn't look like a backup")}};
+$("#csvBtn").onclick=()=>{const rows=[["Title","Brand","Size","Category","Condition","Verdict","Platform","List","Accept","Floor","Status","Views","Favorites","Sold"]];
+ items.forEach(i=>rows.push([i.title,i.brand,i.size,i.category,i.condition,i.verdict,i.platform,i.list,i.accept,i.floor,i.status,i.views,i.favorites,i.soldPrice]));
+ download("reselling.csv",rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv")};
+/* AI settings + identify */
+const AI_MODELS={groq:"meta-llama/llama-4-scout-17b-16e-instruct",gemini:"gemini-2.0-flash"};
+function aiCfg(){return{provider:localStorage.getItem("aiProvider")||"groq",key:localStorage.getItem("aiKey")||"",model:localStorage.getItem("aiModel")||""}}
+function showAi(){const c=aiCfg();$("#aiProvider").value=c.provider;$("#aiKey").value=c.key;$("#aiModel").value=c.model||AI_MODELS[c.provider]}
+$("#aiProvider").onchange=()=>{$("#aiModel").value=AI_MODELS[$("#aiProvider").value]};
+$("#saveAi").onclick=()=>{localStorage.setItem("aiProvider",$("#aiProvider").value);localStorage.setItem("aiKey",$("#aiKey").value.trim());
+ localStorage.setItem("aiModel",$("#aiModel").value.trim());toast("AI settings saved on this device")};
+$("#saveFb").onclick=()=>{localStorage.setItem("fbConfig",$("#fbConfig").value);toast("Saved — sync stays inactive until configured in an update")};
+$("#fbConfig").value=localStorage.getItem("fbConfig")||"";
+$("#aiBtn").onclick=async()=>{const c=aiCfg(),msg=$("#addMsg");
+ if(!staged.length)return toast("Add a photo first");
+ if(!c.key){msg.innerHTML='<div class="notice err small">No AI key saved yet — paste a free Groq/Gemini key in Settings, or just use the quick chips. The app works fine without it.</div>';return}
+ msg.innerHTML='<div class="notice small">Asking your AI to identify the first staged photo…</div>';
+ const prompt='Identify this resale item. Reply ONLY JSON: {"brand":"","name":"","size":"","color":"","material":"","category":"one of '+Object.keys(CATS).join("|")+'","condition":"one of '+Object.keys(CONDS).join("|")+'","flaws":"","retail":0}';
+ try{let text="";
+  if(c.provider==="groq"){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+   headers:{Authorization:"Bearer "+c.key,"Content-Type":"application/json"},
+   body:JSON.stringify({model:c.model||AI_MODELS.groq,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:staged[0]}}]}]})});
+   const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.choices[0].message.content}
+  else{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model||AI_MODELS.gemini}:generateContent?key=${c.key}`,
+   {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt},
+   {inline_data:{mime_type:"image/jpeg",data:staged[0].split(",")[1]}}]}]})});
+   const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.candidates[0].content.parts[0].text}
+  const d=JSON.parse(text.match(/\{[\s\S]*\}/)[0]);
+  $("#fBrand").value=d.brand||"";$("#fName").value=d.name||"";$("#fSize").value=d.size||"";$("#fColor").value=d.color||"";
+  $("#fMaterial").value=d.material||"";$("#fFlaws").value=d.flaws||"";$("#fRetail").value=d.retail||"";
+  if(CATS[d.category]){selCat=d.category;chips($("#catChips"),Object.keys(CATS),()=>selCat,v=>selCat=v)}
+  if(CONDS[d.condition]){selCond=d.condition;chips($("#condChips"),Object.keys(CONDS),()=>selCond,v=>selCond=v)}
+  msg.innerHTML='<div class="notice small">AI filled the details — check them, fix anything wrong, then ✨ Make my listing.</div>';
+ }catch(e){msg.innerHTML=`<div class="notice err small">AI ID failed (${esc(e.message)}). No harm — use the quick chips instead.</div>`}};
+showAi();
+$("#installHint").textContent="Install like an app: Chrome menu ⋮ → “Add to Home screen” (Android) or install icon in the address bar (computer). Then it opens full-screen beside Muse.";
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+load();
+</script></body></html>
