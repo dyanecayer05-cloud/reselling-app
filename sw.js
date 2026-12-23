@@ -1,12 +1,12 @@
 // Reselling App service worker v2 — network-first for the app itself so
 // updates land on next open; cache is only an offline fallback.
-const CACHE = "reselling-v2";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+const CACHE = "reselling-v3";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS).catch(() => {}))
+      .then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -34,6 +34,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(
       fetch(e.request, { cache: "no-store" })
         .then(r => {
+          if (!r.ok) return r;
           const cp = r.clone();
           caches.open(CACHE).then(c => c.put("./index.html", cp)).catch(() => {});
           return r;
