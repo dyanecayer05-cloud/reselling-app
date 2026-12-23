@@ -1,6 +1,6 @@
 // Reselling App service worker v2 — network-first for the app itself so
 // updates land on next open; cache is only an offline fallback.
-const CACHE = "reselling-v3";
+const CACHE = "reselling-v4";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", e => {
